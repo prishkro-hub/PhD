@@ -400,20 +400,24 @@ if __name__ == "__main__":
                 flush=True
             )
 
-            np.savez_compressed(
-                OUTPUT_FILE,
-                p_grid=p_grid,
-                g_grid=g_grid,
-                loss_grid=loss_grid_matrix,
-                power=GLOBAL_PWR,
-                dE_dt=GLOBAL_EB,
-                loss_data=GLOBAL_LOSS,
-                tan0_data=GLOBAL_TAN_S0,
-                E_ac=GLOBAL_E_AC,
-                n_ph=GLOBAL_NPH,
-                nu=GLOBAL_NU,
-                spatial_mode=SPATIAL_MODE
-            )
+        out_path = Path(OUTPUT_FILE)
+        tmp_path = out_path.with_name(f"{out_path.stem}.tmp_{os.getpid()}.npz")
+        np.savez(
+            tmp_path,
+            p_grid=p_grid,
+            g_grid=g_grid,
+            loss_grid=loss_grid_matrix,
+            power=GLOBAL_PWR,
+            dE_dt=GLOBAL_EB,
+            loss_data=GLOBAL_LOSS,
+            tan0_data=GLOBAL_TAN_S0,
+            E_ac=GLOBAL_E_AC,
+            n_ph=GLOBAL_NPH,
+            nu=GLOBAL_NU,
+            spatial_mode=SPATIAL_MODE
+        )
+        os.replace(tmp_path, out_path)
+        
         elapsed_total = (time.time() - start_time) / 60
         print(f"\nLoss Tangent Spline Table saved to: {OUTPUT_FILE}", flush=True)
         print(f"Total Computation Time: {elapsed_total:.2f} minutes.", flush=True)

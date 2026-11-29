@@ -55,13 +55,13 @@ n_batch = 1000
 # =============================================
 [s_tls]
 p_min = 1.0
-p_max = 300.0
+p_max = 550.0
 g_min = 1.5
 g_max = 4.5
 pwr_min = -35.0
 pwr_max = -11.0
 nu_cut = 9702.0
-fit_normalized_ratio = true
+fit_normalized_ratio = false
 # Safeguard floor & relative weight for per-pwoer hybrid sigma
 sigma_min_floor = 1.5e-7
 f_rel = 0.05

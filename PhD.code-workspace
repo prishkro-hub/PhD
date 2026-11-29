@@ -28,7 +28,7 @@
             },
             "presentation": {
                 "reveal": "silent",
-                "panel": "shared",
+                "panel": "shared"
             }
         },
         {
@@ -148,7 +148,7 @@
                 {"label": "Tau Fit", "value": "Fit/Tau_Fit.log"},
                 {"label": "S0 Fit", "value": "Fit/Tan_S0_Fit.log"},
                 {"label": "S Fit", "value": "Fit/S_Fit.log"},
-                {"label": "All Fit Logs", "value": "Fit/*.log"},
+                {"label": "All Fit Logs", "value": "Fit/*.log"}
             ]
         },
         {

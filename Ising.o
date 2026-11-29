@@ -1,0 +1,16 @@
+--- JOB STARTING AT Wed Nov 25 04:31:10 PM IST 2026 ON HOST bhn1100 ---
+--- JOB STARTING AT Wed Nov 25 04:44:10 PM IST 2026 ON HOST sge249 ---
+--- JOB STARTING AT Wed Nov 25 04:49:40 PM IST 2026 ON HOST sge249 ---
+Numba 0.65.1 | threads=16 | NSLOTS=16
+JIT compile time: 1.33 s
+Simulation time:  413.50 s (L=100, 40 temps)
+
+--- Results Comparison ---
+Exact Tc:                 2.26919
+Peak Tc (L=100):          2.29078  (rel. diff: +0.95%)
+Free-fit Tc (T > Tc):     2.27129 +/- 0.00066
+Exact gamma:              1.7500
+Gamma (fixed Tc_est):     1.4368 +/- 0.0013
+Gamma (free 3-param fit): 1.6675 +/- 0.0077
+Saved ising_2d_wolff.png and ising_2d_wolff.npz
+--- JOB FINISHED AT Wed Nov 25 04:56:37 PM IST 2026 ---
