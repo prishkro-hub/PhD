@@ -258,7 +258,7 @@ def compute_unit_loss_curve(
                     Om_l_sq = Om_l**2
 
                     if v_ui_cond1:
-                        denom = np.sqrt(1.0 + 2.0 * Om_l_sq * inv_k1_l_sq_2)
+                        denom = np.sqrt(1.0 + Om_l_sq * inv_k1_l_sq_2)
                         val = np.pi * Om_l_sq / denom
                     elif (Om_l_sq < v_l * inv_nn_val) or (Om_l < cond2_thresh):
                         val = np.pi * Om_l_sq
