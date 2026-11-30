@@ -1,14 +1,14 @@
 import os
 import sys
-from pathlib import Path
 import time
+from pathlib import Path
 
 import numpy as np
 import numpy.polynomial.legendre as leg
 import pandas as pd
-from scipy.special import exp1
 from numba import njit, prange
 from schwimmbad import MPIPool
+from scipy.special import exp1
 
 # =====================================
 # 1. DIRECTORY & MODE CONFIGURATION
@@ -16,7 +16,8 @@ from schwimmbad import MPIPool
 SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from project_config import get_paths, get_fitted_stage_params, snapshot_config
+from project_config import get_fitted_stage_params, get_paths, snapshot_config
+
 cfg = get_paths()
 
 DATA_DIR = cfg["data_dir"]

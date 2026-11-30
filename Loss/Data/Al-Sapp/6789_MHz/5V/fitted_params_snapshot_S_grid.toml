@@ -51,6 +51,6 @@ log_10_GS_MHz = 3.2500
 A_val = 1.0000
 
 [s_tls_results.Al-Sapp.6789_MHz.5V]
-p_s_D = 298.3809
-log_10_GS_MHz = 2.8175
+p_s_D = 298.4091
+log_10_GS_MHz = 2.8178
 A_val = 0.9693
