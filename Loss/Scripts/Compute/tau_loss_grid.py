@@ -1,11 +1,10 @@
 import sys
-from pathlib import Path
 import time
+from pathlib import Path
 
 import numpy as np
 import numpy.polynomial.legendre as leg
 import pandas as pd
-from scipy.stats import linregress
 from numba import njit, prange
 from schwimmbad import MPIPool
 
@@ -16,6 +15,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
 from project_config import get_paths
+
 cfg = get_paths()
 
 DATA_DIR = cfg["data_dir"]
@@ -349,9 +349,9 @@ if __name__ == "__main__":
 
         for b_start in range(0, total_evals, batch_size):
             batch_tasks = tasks[b_start : b_start + batch_size]
-            batch_results = list(pool.map(compute_grid_point, batch_tasks))
+            batch_results = list(pool.map(compute_grid_point, batch_tasks)) # type: ignore
 
-            for i, j, unit_curve in batch_results:
+            for i, j, unit_curve in batch_results: # type: ignore
                 loss_grid_matrix[i, j, :] = unit_curve
 
             completed += len(batch_results)

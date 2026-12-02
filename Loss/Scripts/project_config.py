@@ -1,7 +1,7 @@
 import os
-import sys
 import re
 import shutil
+import sys
 from pathlib import Path
 
 try:
@@ -39,7 +39,7 @@ def update_config_cutoff(new_cutoff_hz, mat=ACTIVE_MATERIAL, res=ACTIVE_RES, vol
 
     # Locate the target [resonators.<mat>.<res>] block
     block_pattern = re.compile(
-        rf"(\[resonators\.{re.escape(mat)}\.{re.escape(res)}\].*?)(?=\n\[|\Z)",
+        rf"(\[resonators\.{re.escape(mat)}\.{re.escape(res)}\].*?)(?=\n\[|\Z)", # type: ignore
         re.DOTALL
     )
     match = block_pattern.search(toml_text)
@@ -76,9 +76,9 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
     """Dynamically builds all Data, Output, and Log paths for a specific combination."""
 
     # 1. Base Paths
-    data_dir = ROOT_DIR / "Data" / mat / res / volt
-    out_base = ROOT_DIR / "Outputs" / mat / res / volt
-    log_base = ROOT_DIR / "Logs" / mat / res / volt
+    data_dir = ROOT_DIR / "Data" / mat / res / volt # type: ignore
+    out_base = ROOT_DIR / "Outputs" / mat / res / volt # type: ignore
+    log_base = ROOT_DIR / "Logs" / mat / res / volt # type: ignore
 
     # 2. Output Paths (Compute & Fit)
     comp_dir = out_base / "Compute"
@@ -90,6 +90,7 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
     for d in [comp_dir / "Plots", fit_dir / "Plots", log_comp_dir, log_fit_dir]:
         d.mkdir(parents=True, exist_ok=True)
 
+    assert volt is not None
     v_bias = float(volt.replace("V", ""))
     res_spec = RESONATOR_SPECS[mat][res]
 
@@ -138,7 +139,7 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
         "s_backend": fit_dir / f"S_fit_{spatial}.h5",
         "s_chain": fit_dir / f"S_fit_{spatial}.csv",
 
-        "comparison_dir": ROOT_DIR / "Outputs" / mat / res / "Comparisons"
+        "comparison_dir": ROOT_DIR / "Outputs" / mat / res / "Comparisons" # type: ignore
     }
 
 FITTED_PARAMS_PATH = SCRIPTS_DIR / "fitted_params.toml"

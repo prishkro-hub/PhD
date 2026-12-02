@@ -2,7 +2,6 @@ import os
 import sys
 
 os.environ["HDF5_USE_FILE_LOCKING"] = "FALSE"
-import re
 from pathlib import Path
 
 import emcee
@@ -92,6 +91,7 @@ def load_chain_data(chain_path, n_walkers=32, ndim=3):
         reader = emcee.backends.HDFBackend(str(chain_path), read_only=True)
         chain = reader.get_chain()          # Native shape: (n_steps, n_walkers, ndim)
         log_probs = reader.get_log_prob()   # Native shape: (n_steps, n_walkers)
+        assert chain is not None
         print(f"Successfully loaded HDF5 backend from {chain_path.name} | Shape: {chain.shape}")
         return chain, log_probs
 
@@ -106,7 +106,7 @@ def load_chain_data(chain_path, n_walkers=32, ndim=3):
     n_steps = len(df) // n_walkers
     df = df.iloc[: n_steps * n_walkers]
     chain = df[cols].values.reshape(n_steps, n_walkers, ndim)
-    log_probs = df["log_prob"].values.reshape(n_steps, n_walkers)
+    log_probs = df["log_prob"].values.reshape(n_steps, n_walkers) # type: ignore
     print(f"Successfully loaded CSV data from {chain_path.name} | Shape: {chain.shape}")
     return chain, log_probs
 
@@ -169,7 +169,7 @@ def analyze_bloch_fit(chain_file):
     # 1. Apply initial manual warm-up cut
     if n_steps_total > MANUAL_CUT:
         chain = chain[MANUAL_CUT:, :, :]
-        log_probs = log_probs[MANUAL_CUT:, :]
+        log_probs = log_probs[MANUAL_CUT:, :] # type: ignore
         print(f"\n[INFO] Sliced off first {MANUAL_CUT} warm-up steps ({chain.shape[0]} steps remaining).")
 
     # 2a. Filter out stuck walkers along axis=1
@@ -213,7 +213,7 @@ def analyze_bloch_fit(chain_file):
             print(f"[WARNING] Chains shorter than 50*tau ({n_steps + MANUAL_CUT_EFFECTIVE} < {rec_len})")
         else:
             print(f"[SUCCESS] Chains well-converged! ({n_steps} post-cut steps)")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"\n[WARNING] Could not calculate autocorrelation: {e}")
         max_tau = 0.0
 
@@ -235,7 +235,7 @@ def analyze_bloch_fit(chain_file):
         log_probs_post = log_probs
 
     flat_samples = chain_post.reshape(-1, NDIM)
-    flat_log_probs = log_probs_post.flatten()
+    flat_log_probs = log_probs_post.flatten() # type: ignore
 
     # 5. Parameter Extraction (MAP & Posterior Percentiles)
     map_idx = np.argmax(flat_log_probs)
@@ -301,7 +301,7 @@ def analyze_bloch_fit(chain_file):
         plt.close()
 
     # 8. Plotting: 1D Posterior Histograms (Percentage of Samples per Bin)
-    fig_hist, axes_hist = plt.subplots(1, NDIM, figsize=(15, 5))
+    _fig_hist, axes_hist = plt.subplots(1, NDIM, figsize=(15, 5))
     weights_pct = np.full(len(flat_samples), 100.0 / len(flat_samples))
 
     for i in range(NDIM):

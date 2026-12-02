@@ -363,16 +363,16 @@ if __name__ == "__main__":
 
         print(f"--- STARTING S-TLS LOSS GRID BUILDER ({SPATIAL_MODE}) ---", flush=True)
         print(
-            f"ACTIVE S-TLS points: {len(GLOBAL_LOSS)} | "
-            f"Powers: {np.unique(GLOBAL_PWR)} dBm | "
+            f"ACTIVE S-TLS points: {len(GLOBAL_LOSS)} | " # type: ignore
+            f"Powers: {np.unique(GLOBAL_PWR)} dBm | " # type: ignore
             f"Frequencies: {np.unique(GLOBAL_NU)} Hz",
             flush=True
         )
 
-        p_grid = np.geomspace(1.0, 300.0, N_GRID)
-        g_grid = np.linspace(1.5, 4.5, N_GRID)
+        p_grid = np.geomspace(P_MIN, P_MAX, N_GRID)
+        g_grid = np.linspace(G_MIN, G_MAX, N_GRID)
 
-        loss_grid_matrix = np.zeros((len(p_grid), len(g_grid), len(GLOBAL_LOSS)), dtype=np.float64)
+        loss_grid_matrix = np.zeros((len(p_grid), len(g_grid), len(GLOBAL_LOSS)), dtype=np.float64) # type: ignore
 
         tasks = [
             (i, p_grid[i], j, g_grid[j])
@@ -386,9 +386,9 @@ if __name__ == "__main__":
 
         for b_start in range(0, total_evals, batch_size):
             batch_tasks = tasks[b_start : b_start + batch_size]
-            batch_results = list(pool.map(compute_grid_point, batch_tasks))
+            batch_results = list(pool.map(compute_grid_point, batch_tasks)) # type: ignore
 
-            for i, j, unit_curve in batch_results:
+            for i, j, unit_curve in batch_results: # type: ignore
                 loss_grid_matrix[i, j, :] = unit_curve
 
             completed += len(batch_results)
@@ -409,12 +409,12 @@ if __name__ == "__main__":
             p_grid=p_grid,
             g_grid=g_grid,
             loss_grid=loss_grid_matrix,
-            power=GLOBAL_PWR,
-            dE_dt=GLOBAL_EB,
-            loss_data=GLOBAL_LOSS,
+            power=GLOBAL_PWR, # type: ignore
+            dE_dt=GLOBAL_EB, # type: ignore
+            loss_data=GLOBAL_LOSS, # type: ignore
             tan0_data=GLOBAL_TAN_S0,
             E_ac=GLOBAL_E_AC,
-            n_ph=GLOBAL_NPH,
+            n_ph=GLOBAL_NPH, # type: ignore
             nu=GLOBAL_NU,
             spatial_mode=SPATIAL_MODE
         )
