@@ -61,7 +61,7 @@ g_max = 4.5
 pwr_min = -35.0
 pwr_max = -11.0
 nu_cut = 9702.0
-fit_normalized_ratio = false
+fit_normalized_ratio = true
 # Safeguard floor & relative weight for per-pwoer hybrid sigma
 sigma_min_floor = 1.5e-7
 f_rel = 0.05

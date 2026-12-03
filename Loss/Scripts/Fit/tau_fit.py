@@ -1,19 +1,19 @@
 import sys
-from pathlib import Path
 import time
+from pathlib import Path
 
+import emcee
 import numpy as np
 import pandas as pd
-import emcee
-from scipy.interpolate import RegularGridInterpolator
 from schwimmbad import MPIPool
+from scipy.interpolate import RegularGridInterpolator
 
 # =====================================
 # 1. DIRECTORY & CONFIGURATION
 # =====================================
 # Inject the root 'Scripts' directory into Python's path and import the config
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from project_config import get_paths, get_fitted_stage_params, snapshot_config
+from project_config import get_fitted_stage_params, get_paths, snapshot_config
 
 # Fetch paths for the currently active route
 cfg = get_paths()
@@ -72,7 +72,7 @@ LOSS_SPLINE = RegularGridInterpolator(
     LOSS_GRID,
     method="cubic",
     bounds_error=False,
-    fill_value=None
+    fill_value=None # type: ignore
 )
 
 P_MIN, P_MAX = float(P_GRID[0]), float(P_GRID[-1])
@@ -177,7 +177,7 @@ if __name__ == "__main__":
                 N_BATCH,
                 progress=False,
                 skip_initial_state_check=(batch_start > 0)
-            )
+            ) # type: ignore
 
             # Calculate this batch's rolling acceptance rate
             current_accepted = sampler.backend.accepted
@@ -202,10 +202,10 @@ if __name__ == "__main__":
         flat_probs = sampler.get_log_prob(discard=burn_in, flat=True)
 
         df_out = pd.DataFrame({
-            "p_val": flat_chain[:, 0],
-            "log_k1_MHz": flat_chain[:, 1],
-            "log_tan0": flat_chain[:, 2],
-            "log_tan_bg": flat_chain[:, 3],
+            "p_val": flat_chain[:, 0], # type: ignore
+            "log_k1_MHz": flat_chain[:, 1], # type: ignore
+            "log_tan0": flat_chain[:, 2], # type: ignore
+            "log_tan_bg": flat_chain[:, 3], # type: ignore
             "log_prob": flat_probs
         })
         df_out.to_csv(CSV_CHAIN_FILE, index=False)

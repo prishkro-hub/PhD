@@ -61,7 +61,7 @@
         {
             "label": "Tail Loss Log (Select Route)",
             "type": "shell",
-            "command": "bash -l -c 'tail -F -n 10 Loss/Logs/${input:lossMaterial}/${input:lossResonator}/${input:lossVoltage}/${input:lossStage}'",
+            "command": "bash -l -c 'shopt -s nullglob; files=(Loss/Logs/${input:lossMaterial}/${input:lossResonator}/${input:lossVoltage}/${input:lossBranch}/${input:lossLogFile}); ((${#files[@]})) || { echo \"No matching logs: ${files[*]:-none}\"; exit 1; }; exec tail -F -n 10 \"${files[@]}\"'",
             "presentation": {
                 "reveal": "always",
                 "panel": "new",
@@ -134,21 +134,31 @@
             ]
         },
         {
-            "id": "lossStage",
+            "id": "lossBranch",
             "type": "pickString",
-            "description": "Select Stage / Log File:",
-            "default": "Compute/Tau_Compute.log",
+            "description": "Select Stage Branch (Grid logs live under Compute):",
+            "default": "Compute",
             "options": [
-                {"label": "Tau Grid", "value": "Compute/Tau_loss_grid.log"},
-                {"label": "Tau Compute", "value": "Compute/Tau_compute.log"},
-                {"label": "S Grid", "value": "Compute/S_loss_grid.log"},
-                {"label": "S Compute", "value": "Compute/S_compute.log"},
-                {"label": "All Compute Logs", "value": "Compute/*.log"},
-                {"label": "Tau0 Fit", "value": "Fit/Tan0_Fit.log"},
-                {"label": "Tau Fit", "value": "Fit/Tau_Fit.log"},
-                {"label": "S0 Fit", "value": "Fit/Tan_S0_Fit.log"},
-                {"label": "S Fit", "value": "Fit/S_Fit.log"},
-                {"label": "All Fit Logs", "value": "Fit/*.log"}
+                {"label": "Compute (Includes Grid & Compute logs)", "value": "Compute"},
+                {"label": "Fit", "value": "Fit"}
+            ]
+        },
+        {
+            "id": "lossLogFile",
+            "type": "pickString",
+            "description": "Select Log File (for chosen branch):",
+            "default": "Tau_compute.log",
+            "options": [
+                {"label": "[Grid] Tau Grid", "value": "tau_loss_grid.log"},
+                {"label": "[Grid] S Grid", "value": "S_loss_grid.log"},
+                {"label": "[Compute] Tau Compute", "value": "Tau_Compute.log"},
+                {"label": "[Compute] S Compute", "value": "S_compute.log"},
+                {"label": "[Compute/Grid] All Compute Logs", "value": "*.log"},
+                {"label": "[Fit] Tau0 Fit", "value": "Tan0_Fit.log"},
+                {"label": "[Fit] Tau Fit", "value": "Tau_Fit.log"},
+                {"label": "[Fit] S0 Fit", "value": "Tan_S0_Fit.log"},
+                {"label": "[Fit] S Fit", "value": "S_Fit.log"},
+                {"label": "[Fit] All Fit Logs", "value": "*.log"}
             ]
         },
         {

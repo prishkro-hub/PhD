@@ -1,10 +1,11 @@
 import sys
+from pathlib import Path
+
+import matplotlib.colors as mcolors
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from matplotlib import cm
-import matplotlib.colors as mcolors
-from pathlib import Path
 
 # =====================================
 # 1. DIRECTORY & CONFIGURATION
@@ -14,15 +15,26 @@ if not SCRIPTS_DIR.exists():
     SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from project_config import get_paths
+from project_config import get_fitted_stage_params, get_paths
+
 cfg = get_paths()
 
 DATA_DIR = cfg["data_dir"]
 COMP_DIR = cfg["comp_dir"]
 FINAL_DIR = cfg["comparison_dir"]
 VOLT = f"{cfg['V_bias']:g}V"
-TAN0 = 10.0**(6.0 - 5.0251)   # ppm
-TAN_BG = 10.0**(-5.6801)
+
+# MCMC Parameters
+tau_fit = get_fitted_stage_params("tau_results")
+P_TAU_D = float(tau_fit["p_tau_D"])
+G1_GHZ = 10.0 ** (float(tau_fit["log10_G1_MHz"]) - 3.0)
+TAN0 = 10.0 ** float(tau_fit["log10_tan0"] + 6.0)
+
+if "log10_tan_bg" in tau_fit:
+    TAN_BG = 10.0 ** float(tau_fit["log10_tan_bg"])
+else:
+    bg_fit = get_fitted_stage_params("tan_tau0_results")
+    TAN_BG = 10.0 ** float(bg_fit["log10_tan_bg"])
 
 PLOT_MODE = "comp"  # Choose from: "data", "comp", "fit"
 
@@ -172,7 +184,7 @@ def plot_raw_data(input_file, save_path):
             print("-" * 88)
 
             for pwr, grp in df_dropped.sort_values("bias_frequency").groupby("drive_power"):
-                win_tag = "FIT [-35,-11]" if (-35.0 <= pwr <= -11.0) else "HIGH (>-11)"
+                win_tag = "FIT [-35,-11]" if (-35.0 <= pwr <= -11.0) else "HIGH (>-11)" # type: ignore
                 cnt_str = f"{len(grp)}/{n_total_Freqs}"
                 pts_str = ", ".join(
                     f"{row['bias_frequency']:.0f} Hz ({row['loss_tangent']*1e6:.2f} ppm)"
@@ -199,7 +211,7 @@ def plot_raw_data(input_file, save_path):
             subset = df_sorted[df_sorted["drive_power"] == P]
             color = cmap(norm(P))
 
-            xi = subset["bias_frequency"] / subset["photon_number"]
+            # xi = subset["bias_frequency"] / subset["photon_number"]
 
             ax.plot(
                 subset["bias_frequency"],

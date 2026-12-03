@@ -165,7 +165,7 @@ if __name__ == "__main__":
         backend = emcee.backends.HDFBackend(str(BACKEND_FILE))
         backend.reset(N_WALKERS, N_DIM)
 
-        p0_center = np.array([150.0, 3.0, 1.0])
+        p0_center = np.array([80.0, 3.0, 1.0])
         jitter = np.array([2.0, 0.03, 0.005])
         
         p0 = []
