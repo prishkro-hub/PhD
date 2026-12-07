@@ -1,7 +1,8 @@
 import sys
-import numpy as np
-import matplotlib.pyplot as plt
 from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
 
 # =====================================
 # 1. DIRECTORY & CONFIGURATION
