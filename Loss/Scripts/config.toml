@@ -3,7 +3,7 @@
 # =============================================
 [active]
 material = "Al-Sapp"
-resonator = "6789_MHz"
+resonator = "6427_MHz"
 voltage = "5V"
 spatial_mode = "hfss_histogram"
 
@@ -118,7 +118,7 @@ LW_um = 5.0
 hfss_prefix = "LS10LW5_"
 hfss_length_m = 0.01484
 hfss_edc_energy_2d = 4.4838e-11
-nu_cut_hz = {"3V" = 9702.0, "5V" = 9702.0, "10V" = 9702.0 }
+nu_cut_hz = {"3V" = 9702.0, "5V" = 11515.5, "10V" = 9702.0 }
 
 [resonators.Al-Sapp.6789_MHz]
 f0_GHz = 6.789

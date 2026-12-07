@@ -24,19 +24,19 @@ COMP_DIR = cfg["comp_dir"]
 FINAL_DIR = cfg["comparison_dir"]
 VOLT = f"{cfg['V_bias']:g}V"
 
-# MCMC Parameters
-tau_fit = get_fitted_stage_params("tau_results")
-P_TAU_D = float(tau_fit["p_tau_D"])
-G1_GHZ = 10.0 ** (float(tau_fit["log10_G1_MHz"]) - 3.0)
-TAN0 = 10.0 ** float(tau_fit["log10_tan0"] + 6.0)
+# # MCMC Parameters
+# tau_fit = get_fitted_stage_params("tau_results")
+# P_TAU_D = float(tau_fit["p_tau_D"])
+# G1_GHZ = 10.0 ** (float(tau_fit["log10_G1_MHz"]) - 3.0)
+# TAN0 = 10.0 ** float(tau_fit["log10_tan0"] + 6.0)
 
-if "log10_tan_bg" in tau_fit:
-    TAN_BG = 10.0 ** float(tau_fit["log10_tan_bg"])
-else:
-    bg_fit = get_fitted_stage_params("tan_tau0_results")
-    TAN_BG = 10.0 ** float(bg_fit["log10_tan_bg"])
+# if "log10_tan_bg" in tau_fit:
+#     TAN_BG = 10.0 ** float(tau_fit["log10_tan_bg"])
+# else:
+#     bg_fit = get_fitted_stage_params("tan_tau0_results")
+#     TAN_BG = 10.0 ** float(bg_fit["log10_tan_bg"])
 
-PLOT_MODE = "comp"  # Choose from: "data", "comp", "fit"
+PLOT_MODE = "data"  # Choose from: "data", "comp", "fit"
 
 # --- High-Power Spike Filter Settings (Used in PLOT_MODE == "data") ---
 APPLY_FILTER = True
@@ -240,7 +240,7 @@ def plot_raw_data(input_file, save_path):
         ax.legend(loc="upper left", fontsize=14)
 
     # Add tan_0 reference line
-    ax.axhline(TAN0, color="k", linestyle="--")
+    # ax.axhline(TAN0, color="k", linestyle="--")
 
     # --- Formatting ---
     ax.set_xscale("log")
@@ -307,8 +307,8 @@ def plot_processed_data(input_file, save_path):
                 linewidth=1.0
             )
 
-    ax1.axhline(TAN0, color="k", linestyle="--", label=r"$\tan(\delta_0^\tau)$")
-    ax2.axhline(TAN0, color="k", linestyle="--", label=r"$\tan(\delta_0^\tau)$")
+    # ax1.axhline(TAN0, color="k", linestyle="--", label=r"$\tan(\delta_0^\tau)$")
+    # ax2.axhline(TAN0, color="k", linestyle="--", label=r"$\tan(\delta_0^\tau)$")
 
     ax1.legend(loc="upper left")
     ax2.legend(loc="upper left")
