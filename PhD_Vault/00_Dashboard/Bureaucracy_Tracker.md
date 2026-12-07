@@ -17,8 +17,8 @@ status: active
 
 ## Research Proposal & Committee Milestones
 - [x] Send a deadline extension request form 🔺 📅 2026-12-02 ✅ 2026-12-02
-- [ ] Draft literature review and preliminary results section ⏫ 📅 2026-12-02
-- [ ] Send proposal draft to advisor for feedback ⏫ 📅 2026-12-03 
+- [x] Draft literature review and preliminary results section ⏫ 📅 2026-12-02 ✅ 2026-12-07
+- [/] Send proposal draft to advisor for feedback ⏫ 📅 2026-12-03
 - [ ] Collect advisor and committee signatures 🔼  📅 2026-12-08 
 - [ ] Submit final proposal package to Graduate Studies 🔼 📅 2026-12-13
 

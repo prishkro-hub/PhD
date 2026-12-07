@@ -19,7 +19,7 @@ tags:
 - **DOI / URL:** {{DOI}} | {{url}}
 - **Zotero Item:** [Open in Zotero]({{desktopURI}})
 - **PDF Link:** {% for attachment in attachments | filterby("path", "endswith", ".pdf") %}[Open PDF](file:///{{attachment.path | replace("\\", "/") | replace(" ", "%20")}}){% endfor %}
-- **Related Project Notes:** [[26-11 Yaniv Rosen/_Project_Overview|26-11 Yaniv Rosen]]
+- **Related Project Notes:** [[26-11_Yaniv_Rosen/_Project_Overview|26-11_Yaniv_Rosen]]
 
 ---
 

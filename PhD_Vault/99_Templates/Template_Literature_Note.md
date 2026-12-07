@@ -18,7 +18,7 @@ tags:
 - **Journal / Year:** 
 - **DOI / arXiv:** 
 - **Local PDF:** [Open PDF](file:///C:/Users/royp1/Research/PhD/Notes/02_Literature/PDFs/{{title}}.pdf)
-- **Related Project Notes:** [[26-11 Yaniv Rosen/_Project_Overview|26-11 Yaniv Rosen]]
+- **Related Project Notes:** [[26-11_Yaniv_Rosen/_Project_Overview|26-11_Yaniv_Rosen]]
 
 ---
 

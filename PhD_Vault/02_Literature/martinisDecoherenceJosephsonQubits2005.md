@@ -19,7 +19,7 @@ tags:
 - **DOI / URL:** 10.1103/PhysRevLett.95.210503 | https://link.aps.org/doi/10.1103/PhysRevLett.95.210503
 - **Zotero Item:** [Open in Zotero](zotero://select/library/items/AJ54SD5X)
 - **PDF Link:** [Open PDF](file:///C:/Users/royp1/Zotero/storage/NXUYBMRJ/Martinis%20et%20al.%20-%202005%20-%20Decoherence%20in%20Josephson%20Qubits%20from%20Dielectric%20Loss.pdf)
-- **Related Project Notes:** [[26-11 Yaniv Rosen/_Project_Overview|26-11 Yaniv Rosen]]
+- **Related Project Notes:** [[26-11_Yaniv_Rosen/_Project_Overview|26-11_Yaniv_Rosen]]
 
 ---
 

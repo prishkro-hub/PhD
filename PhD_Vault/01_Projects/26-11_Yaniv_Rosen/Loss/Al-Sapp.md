@@ -14,7 +14,7 @@ material: '"Al-Sapp"'
 ### Voltage 1 (3V)
 - [x] Clean dataset #step/ingest ✅ 2026-12-02
 - [x] Approximate tau-S cut-off frequency #step/cutoff ✅ 2026-12-02
-- [ ] Build tau-TLS loss grid #step/grid/tau
+- [/] Build tau-TLS loss grid #step/grid/tau
 - [ ] Run 4D tau-TLS fit (p, Gamma, tan_0, tan_bg) #step/fit/tau
 - [ ] Compute tau and S losses #step/compute/tau
 - [ ] Run tan(S_0) fit #step/fit/s0
@@ -47,7 +47,7 @@ material: '"Al-Sapp"'
 
 ---
 ## Resonator 2 (6427 MHz)
-- [ ] Build field histogram #step/field
+- [x] Build field histogram #step/field ✅ 2026-12-07
 ### Voltage 1 (3V)
 - [ ] Clean dataset #step/ingest
 - [ ] Approximate tau-S cut-off frequency #step/cutoff
@@ -60,8 +60,8 @@ material: '"Al-Sapp"'
 - [ ] Compute total loss and fit RMSE #step/validate
 - [ ] Log final parameters for comparison #step/log
 ### Voltage 2 (5V)
-- [ ] Clean dataset #step/ingest
-- [ ] Approximate tau-S cut-off frequency #step/cutoff
+- [x] Clean dataset #step/ingest ✅ 2026-12-07
+- [x] Approximate tau-S cut-off frequency #step/cutoff ✅ 2026-12-07
 - [ ] Build tau-TLS loss grid #step/grid/tau
 - [ ] Run 4D tau-TLS fit (p, Gamma, tan_0, tan_bg) #step/fit/tau
 - [ ] Compute tau and S losses #step/compute/tau

@@ -6,7 +6,7 @@ status: active
 # PhD Research Dashboard
 
 ## Quick Navigation
-- **Active Project:** [[26-11 Yaniv Rosen/_Project_Overview|26-11 Yaniv Rosen]]
+- **Active Project:** [[26-11_Yaniv_Rosen/_Project_Overview|26-11_Yaniv_Rosen]]
   - [[Loss/_Loss_Overview|Loss Overview]]
   - [[Shift/_Shift_Overview|Shift Overview]]
 - **Administration:** [[Bureaucracy_Tracker|Bureaucracy Tracker]]
@@ -31,19 +31,19 @@ sort by due
 sort by priority
 ```
 
-## 26-11 Yaniv Rosen — Loss
+## 26-11_Yaniv_Rosen — Loss
 ```tasks
 not done
-path includes 01_Projects/26-11 Yaniv Rosen/Loss
+path includes 01_Projects/26-11_Yaniv_Rosen/Loss
 group by filename
 sort by heading
 sort by priority
 ```
 
-## 26-11 Yaniv Rosen — Shift
+## 26-11_Yaniv_Rosen — Shift
 ```tasks
 not done
-path includes 01_Projects/26-11 Yaniv Rosen/Shift
+path includes 01_Projects/26-11_Yaniv_Rosen/Shift
 group by filename
 sort by heading
 sort by priority
@@ -52,7 +52,7 @@ sort by priority
 ## Unscheduled High-Priority Research Tasks
 ```tasks
 not done
-path includes 01_Projects/26-11 Yaniv Rosen
+path includes 01_Projects/26-11_Yaniv_Rosen
 no due date
 priority is high
 group by folder

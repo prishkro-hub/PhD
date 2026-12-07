@@ -6,13 +6,22 @@ status: active
 # PhD Research Dashboard
 
 ## Quick Navigation
-- **Active Project:** [[26-11 Yaniv Rosen/_Project_Overview|26-11 Yaniv Rosen]]
-  - [[Loss/_Loss_Overview|Loss Overview]]
+- **Active Project:** [[26-11_Yaniv_Rosen/_Project_Overview|26-11_Yaniv_Rosen]]
+  - [[Loss/Loss_Tangent_Overview|Loss Overview]]
   - [[Shift/_Shift_Overview|Shift Overview]]
 - **Administration:** [[Bureaucracy_Tracker|Bureaucracy Tracker]]
-- **Literature & Concepts:** [[02_Literature/]] | [[03_Concepts/]]
+- **Literature & Concepts:** `02_Literature/` | `03_Concepts/`
 
 ---
+
+## Currently In Progress
+```tasks
+status.type is IN_PROGRESS
+path does not include 99_Templates
+group by folder
+group by filename
+sort by priority
+```
 
 ## Urgent & Upcoming Deadlines (Next 14 Days)
 ```tasks
@@ -31,19 +40,19 @@ sort by due
 sort by priority
 ```
 
-## 26-11 Yaniv Rosen — Loss
+## 26-11_Yaniv_Rosen — Loss
 ```tasks
-not done
-path includes 01_Projects/26-11 Yaniv Rosen/Loss
+status.type is TODO
+path includes 01_Projects/26-11_Yaniv_Rosen/Loss
 group by filename
 sort by heading
 sort by priority
 ```
 
-## 26-11 Yaniv Rosen — Shift
+## 26-11_Yaniv_Rosen — Shift
 ```tasks
-not done
-path includes 01_Projects/26-11 Yaniv Rosen/Shift
+status.type is TODO
+path includes 01_Projects/26-11_Yaniv_Rosen/Shift
 group by filename
 sort by heading
 sort by priority
@@ -51,8 +60,8 @@ sort by priority
 
 ## Unscheduled High-Priority Research Tasks
 ```tasks
-not done
-path includes 01_Projects/26-11 Yaniv Rosen
+status.type is TODO
+path includes 01_Projects/26-11_Yaniv_Rosen
 no due date
 priority is high
 group by folder

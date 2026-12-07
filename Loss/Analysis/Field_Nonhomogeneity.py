@@ -83,31 +83,31 @@ print(
     f"Tau Minimum field sweep rates [V/(m*s)]: {dE_dt_min_tau}\n"
     f"Tau Maximum field sweep rates [V/(m*s)]: {dE_dt_max_tau}"
 )
-# # --- Generate Side-by-Side Plot ---
-# fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6), sharex=True)
+# --- Generate Side-by-Side Plot ---
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6), sharex=True)
 
-# # Panel 1: Physical Volume
-# ax1.bar(normalized_E_amp, sorted_V_norm * 100, width=width_abs, color='teal', alpha=0.8)
-# ax1.axvline(1.0, color='k', linestyle='--', label='Macroscopic Mean Field')
-# ax1.set_xlabel('Field Amplitude (|E| / E_mean)', fontsize=14)
-# ax1.set_ylabel('Physical Volume Fraction (%)', fontsize=14)
-# ax1.set_title('Geometric Distribution (Volume)', fontsize=16, fontweight='bold')
-# ax1.legend(fontsize=12)
-# ax1.grid(axis='y', alpha=0.3)
+# Panel 1: Physical Volume
+ax1.bar(normalized_E_amp, sorted_V_norm * 100, width=width_abs, color='teal', alpha=0.8)
+ax1.axvline(1.0, color='k', linestyle='--', label='Macroscopic Mean Field')
+ax1.set_xlabel('Field Amplitude (|E| / E_mean)', fontsize=14)
+ax1.set_ylabel('Physical Volume Fraction (%)', fontsize=14)
+ax1.set_title('Geometric Distribution (Volume)', fontsize=16, fontweight='bold')
+ax1.legend(fontsize=12)
+ax1.grid(axis='y', alpha=0.3)
 
-# # Panel 2: Electrical Energy
-# ax2.bar(normalized_E_amp, sorted_W_norm * 100, width=width_abs, color='maroon', alpha=0.8)
-# ax2.axvline(1.0, color='k', linestyle='--', label='Macroscopic Mean Field')
-# ax2.set_xlabel('Field Amplitude (|E| / E_mean)', fontsize=14)
-# ax2.set_ylabel('Energy Participation (%)', fontsize=14)
-# ax2.set_title('Electrical Distribution (Energy)', fontsize=16, fontweight='bold')
-# ax2.legend(fontsize=12)
-# ax2.grid(axis='y', alpha=0.3)
+# Panel 2: Electrical Energy
+ax2.bar(normalized_E_amp, sorted_W_norm * 100, width=width_abs, color='maroon', alpha=0.8)
+ax2.axvline(1.0, color='k', linestyle='--', label='Macroscopic Mean Field')
+ax2.set_xlabel('Field Amplitude (|E| / E_mean)', fontsize=14)
+ax2.set_ylabel('Energy Participation (%)', fontsize=14)
+ax2.set_title('Electrical Distribution (Energy)', fontsize=16, fontweight='bold')
+ax2.legend(fontsize=12)
+ax2.grid(axis='y', alpha=0.3)
 
-# # Master Title & Formatting
-# plt.suptitle('Al-O Coplanar Waveguide Field Amplitude Distribution', fontsize=18, fontweight='bold', y=1.05)
-# plt.tight_layout()
-# plt.savefig(OUTPUT_DIR / 'field_amplitude_distribution_comparison.png', dpi=300, bbox_inches='tight')
+# Master Title & Formatting
+plt.suptitle('Al-O Coplanar Waveguide Field Amplitude Distribution', fontsize=18, fontweight='bold', y=1.05)
+plt.tight_layout()
+plt.savefig(FIT_DIR / 'field_amplitude_distribution_comparison.png', dpi=300, bbox_inches='tight')
 
-# print("Plot successfully saved to outputs folder.")
-# plt.show()
+print("Plot successfully saved to outputs folder.")
+plt.show()
