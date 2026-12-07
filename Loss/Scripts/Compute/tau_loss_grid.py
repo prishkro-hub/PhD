@@ -24,13 +24,8 @@ INPUT_FILE = cfg["clean_csv"]
 OUTPUT_FILE = cfg["tau_grid"]
 V_BIAS = float(cfg["V_bias"])
 
-# Specific tau-TLS config
+# Specific tau-TLS config (Cutoffs are left to the MCMC for universality and adjustability)
 tau_cfg = cfg["tau"]
-
-NU_CUT = tau_cfg["nu_cut"]
-PWR_MIN = tau_cfg["pwr_min"]
-PWR_MAX = tau_cfg["pwr_max"]
-
 P_MIN = tau_cfg["p_min"]
 P_MAX = tau_cfg["p_max"]
 G_MIN = tau_cfg["g_min"]
@@ -38,7 +33,6 @@ G_MAX = tau_cfg["g_max"]
 
 # Specific solver config
 slv_cfg = cfg["solver"]
-
 N_SPATIAL = slv_cfg["n_spatial"]
 N_GRID = slv_cfg["n_grid"]
 NN = slv_cfg["nn_cutoff"]
@@ -276,35 +270,39 @@ def compute_unit_loss_curve(
 # =====================================
 # 4. LOAD EXPERIMENTAL DATA & MPI WORKER
 # =====================================
-def load_loss_data(filepath, nu_cut):
+def load_loss_data(filepath):
     df = pd.read_csv(filepath)
     df.columns = df.columns.str.strip()
 
-    print(f"Dynamically calculated tau-TLS cutoff: {nu_cut:.0f} Hz", flush=True)
-
-    # 2. Filter dataset
+    # Filter dataset
     valid_mask = (
         np.isfinite(df['photon_number'])
         & np.isfinite(df['loss_tangent'])
-        & (df['bias_frequency'] <= nu_cut)
+        & np.isfinite(df['bias_frequency'])
+        & (df["photon_number"] > 0)
+        & (df['bias_frequency'] >= 0)
     )
 
     df_active = df[valid_mask].copy()
 
-    n_data = df_active['photon_number'].values
-    loss_data = df_active['loss_tangent'].values
-    nu_data = df_active['bias_frequency'].values
-    drive_data = df_active['drive_power'].values
+    n_data = df_active['photon_number'].values.astype(np.float64)
+    loss_data = df_active['loss_tangent'].values.astype(np.float64)
+    nu_data = df_active['bias_frequency'].values.astype(np.float64)
+    drive_data = df_active['drive_power'].values.astype(np.float64)
 
-    print(f"Restricted fit to {len(loss_data)} slow-sweep data points.", flush=True)
+    print(
+        f"Loaded ALL {len(loss_data)} valid data points "
+        f"(nu in [{nu_data.min():.3g}, {nu_data.max():.3g}] Hz; no cutoff applied).", # type: ignore
+        flush=True,
+    )
 
     # Unprojected DC sweep rate and AC field
-    Eb_data = 2.0 * V_BIAS * nu_data * E_mean
+    Eb_data = 2.0 * V_BIAS * nu_data * E_mean # type: ignore
     Eac_data = E_vac * np.sqrt(n_data)
 
     return drive_data, n_data, loss_data, nu_data, Eac_data, Eb_data
 
-GLOBAL_DRIVE, GLOBAL_NPH, GLOBAL_LOSS, GLOBAL_NU, GLOBAL_E_AC, GLOBAL_EB = load_loss_data(INPUT_FILE, NU_CUT)
+GLOBAL_DRIVE, GLOBAL_NPH, GLOBAL_LOSS, GLOBAL_NU, GLOBAL_E_AC, GLOBAL_EB = load_loss_data(INPUT_FILE)
 
 def compute_grid_point(task):
     i, p_val, j, g_val = task
@@ -371,12 +369,16 @@ if __name__ == "__main__":
                 g_grid=g_grid,
                 loss_grid=loss_grid_matrix,
                 dE_dt=GLOBAL_EB,
-                loss_data=GLOBAL_LOSS,
+                loss_data=GLOBAL_LOSS, # pyright: ignore[reportArgumentType]
                 E_ac=GLOBAL_E_AC,
-                n_ph=GLOBAL_NPH,
-                nu=GLOBAL_NU,
-                drive=GLOBAL_DRIVE,
-                spatial_mode=SPATIAL_MODE
+                n_ph=GLOBAL_NPH, # pyright: ignore[reportArgumentType]
+                nu=GLOBAL_NU, # pyright: ignore[reportArgumentType]
+                drive=GLOBAL_DRIVE, # type: ignore
+                V_bias=V_BIAS,
+                E_mean=E_mean,
+                E_vac=E_vac,
+                spatial_mode=SPATIAL_MODE,
+                cutoff_applied=False,
             )
         elapsed_total = (time.time() - start_time) / 60
         print(f"\nLoss Tangent Spline Table saved to: {OUTPUT_FILE}", flush=True)

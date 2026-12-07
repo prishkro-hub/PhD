@@ -14,7 +14,7 @@ EPS_SUB = 11.0
 EPS_OX_MA = 10.0
 EPS_SA_TEST = 3.5  # Test permittivity for a lower-eps SA surface layer
 
-trapezoid = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
+trapezoid = np.trapezoid
 
 
 def load_fld_full(path):

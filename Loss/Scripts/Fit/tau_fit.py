@@ -45,38 +45,65 @@ N_BATCH = tau_cfg["n_batch"]
 # =====================================
 # 2. LOAD PRECOMPUTED GRID & SPLINE
 # =====================================
-grid_archive = np.load(GRID_FILE)
-P_GRID = grid_archive["p_grid"]
-LOG_P_GRID = np.log10(P_GRID)
-G_GRID = grid_archive["g_grid"]
-LOSS_GRID = grid_archive["loss_grid"]
-LOSS_DATA = grid_archive["loss_data"]
-NU_DATA = grid_archive["nu"]
-NPH_DATA = grid_archive["n_ph"]
+grid_data = np.load(GRID_FILE)
+p_grid = grid_data["p_grid"]
+log_p_grid = np.log10(p_grid)
+g_grid = grid_data["g_grid"]
+loss_grid_full = grid_data["loss_grid"]
+
+loss_data_full = grid_data["loss_data"]
+nu_full = grid_data["nu"]
+drive_full = grid_data["drive"]
+n_ph_full = grid_data["n_ph"]
+dE_dt_full = grid_data["dE_dt"]
+
+# Dynamic MCMC mask
+nu_cut = tau_cfg.get("nu_cut", np.inf)
+sweep_cut = tau_cfg.get("sweep_cut_VHz", np.inf)    # optional V_bias * nu_cutoff
+pwr_min = tau_cfg.get("pwr_min", -np.inf)
+pwr_max = tau_cfg.get("pwr_max", np.inf)
+v_bias = float(cfg["V_bias"])
+
+fit_mask = (
+    (nu_full <= nu_cut)
+    & ((v_bias * nu_full) <= sweep_cut)
+    & (drive_full >= pwr_min)
+    & (drive_full <= pwr_max)
+)
+
+if not np.any(fit_mask):
+    raise ValueError("fit_mask selected 0 points; check nu_cut, sweep_cut_VHz, and power bounds.")
+
+loss_grid = loss_grid_full[:, :, fit_mask]  # shape: (N_p, N_g, N_active)
+loss_data = loss_data_full[fit_mask]
+nu_data = nu_full[fit_mask]
+drive_data = drive_full[fit_mask]
+n_ph_data = n_ph_full[fit_mask]
+dE_dt_data = dE_dt_full[fit_mask]
 
 # Dynamic sigma (std of point-to-point diff along n_ph)
-SIGMA_DATA = np.zeros_like(LOSS_DATA)
-for nu in np.unique(NU_DATA):
-    mask = (NU_DATA == nu)
-    order = np.argsort(NPH_DATA[mask])
-    y_sorted = LOSS_DATA[mask][order]
-    if len(y_sorted) > 1:
-        local_sigma = max(np.std(np.diff(y_sorted)) / np.sqrt(2.0), tau_cfg["sigma_min_floor"])
+SIGMA_DATA = np.zeros_like(loss_data)
+for nu in np.unique(nu_data):
+    mask = (nu_data == nu)
+    order = np.argsort(n_ph_data[mask])
+    y_sorted = loss_data[mask][order]
+    if len(y_sorted) > 2:
+        local_sigma = max(np.std(np.diff(y_sorted, n=2)) / np.sqrt(6.0), tau_cfg["sigma_min_floor"])
     else:
         local_sigma = tau_cfg["sigma_single_fallback"]
     SIGMA_DATA[mask] = local_sigma
 
 # Cubic spline over uniform(log10(p), log10(Gamma_1)) axes
 LOSS_SPLINE = RegularGridInterpolator(
-    (LOG_P_GRID, G_GRID),
-    LOSS_GRID,
+    (log_p_grid, g_grid),
+    loss_grid,
     method="cubic",
     bounds_error=False,
     fill_value=None # type: ignore
 )
 
-P_MIN, P_MAX = float(P_GRID[0]), float(P_GRID[-1])
-G_MIN, G_MAX = float(G_GRID[0]), float(G_GRID[-1])
+P_MIN, P_MAX = float(p_grid[0]), float(p_grid[-1])
+G_MIN, G_MAX = float(g_grid[0]), float(g_grid[-1])
 
 # =====================================
 # 3. MCMC LOG PROBABILITY
@@ -104,7 +131,7 @@ def log_probability(theta):
     unit_loss = LOSS_SPLINE(np.array([[log_p, log_k1_MHz]]))[0]
     model = tan_bg +  tan0 * unit_loss
 
-    chi2 = np.sum(((LOSS_DATA - model) / SIGMA_DATA) ** 2)
+    chi2 = np.sum(((loss_data - model) / SIGMA_DATA) ** 2)
     if np.isnan(chi2) or not np.isfinite(chi2):
         return -np.inf
 
@@ -132,13 +159,19 @@ if __name__ == "__main__":
             pool.wait()
             sys.exit(0)
 
+        print(
+            f"[MCMC MASK] Active points: {np.sum(fit_mask)}/{len(loss_data_full)} "
+            f"(nu <= {nu_cut:g} Hz, V*nu <= {sweep_cut:g} V*Hz, power in [{pwr_min}, {pwr_max}] dBm)",
+            flush=True,
+        )
+
         # Snapshot exact startup configs before any long MCMC run starts
         snapshot_config(FIT_DIR, tag="tau_fit")  # use tag="tau_fit" in tau_fit.py
 
         print(
             f"--- STARTING BG + TAU-LOSS MCMC ({SPATIAL_MODE}), "
             # f"Powers [{PWR_MIN:.0f}, {PWR_MAX:.0f}] dBm, "
-            f"N={len(LOSS_DATA)} ---",
+            f"N={len(loss_data)} ---",
             flush=True
         )
         # print(f"--- STARTING SPLINE_ACCELERATED LOSS MCMC ({SPATIAL_MODE}) ---", flush=True)
@@ -149,13 +182,16 @@ if __name__ == "__main__":
         p0_center = np.array([15.0, 0.2, -5.05, LOG_TAN_BG_MED])
         jitter = np.array([1.5, 0.15, 0.05, 0.05])
 
+        max_attempts = 10000
         p0 = []
-        for _ in range(N_WALKERS):
-            while True:
+        for w in range(N_WALKERS):
+            for _ in range(max_attempts):
                 pos = p0_center + jitter * np.random.randn(N_DIM)
                 if np.isfinite(log_probability(pos)):
                     p0.append(pos)
                     break
+            else:
+                raise RuntimeError(f"Failed to initialize walker {w} after {max_attempts} attempts.")
 
         sampler = emcee.EnsembleSampler(
             N_WALKERS, N_DIM, log_probability,

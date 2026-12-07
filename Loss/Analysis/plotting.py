@@ -51,7 +51,7 @@ MAX_SLOPE_FRAC = 1.20        # Max fractional rise vs. anchor over any frequency
 
 if PLOT_MODE == "data":
     DATAFILE = cfg["raw_csv"]
-    PLOTFILE = DATA_DIR / "Plots" / "Raw_Plot.png"
+    PLOTFILE = DATA_DIR / "Plots" / "xi_Plot.png"
 elif PLOT_MODE == "comp":
     DATAFILE = cfg["processed_csv"]
     PLOTFILE = COMP_DIR / "Plots" / "Comp_Plot.png"
@@ -211,10 +211,11 @@ def plot_raw_data(input_file, save_path):
             subset = df_sorted[df_sorted["drive_power"] == P]
             color = cmap(norm(P))
 
-            # xi = subset["bias_frequency"] / subset["photon_number"]
+            xi = subset["bias_frequency"] / subset["photon_number"]
 
             ax.plot(
-                subset["bias_frequency"],
+                xi,
+                # subset["bias_frequency"],
                 subset["loss_tangent"] * 1e6,
                 color=color,
                 marker="o",
