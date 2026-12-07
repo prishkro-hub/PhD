@@ -1,16 +1,16 @@
 {
     "folders": [
         {
-            "path": ".",
-            "name": "PhD-Root"
+            "name": "PhD-Root",
+            "path": "."
         },
         {
-            "path": "Loss",
-            "name": "Loss Tangent"
+            "name": "Loss Tangent",
+            "path": "Loss"
         },
         {
-            "path": "Shift",
-            "name": "Frequency Shift"
+            "name": "Frequency Shift",
+            "path": "Shift"
         }
     ],
     // "settings": {
