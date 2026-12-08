@@ -1,10 +1,10 @@
 import sys
+import time
+from pathlib import Path
+
 import emcee
 import numpy as np
 import pandas as pd
-from pathlib import Path
-import time
-from scipy.stats import linregress
 from schwimmbad import MPIPool
 
 # =====================================

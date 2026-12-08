@@ -96,10 +96,20 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
 
     # Empirical tau-S cutoff frequency for this specific resonator and voltage
     nu_cut_map = res_spec.get("nu_cut_hz", {})
-    nu_cut_val = float(nu_cut_map.get(volt, 9702.0))
+    nu_cut_val = float(nu_cut_map.get(volt, float("inf")))
+
+    raw_sweep_cut = res_spec.get(
+        "sweep_cut_VHz",
+        TOML_DATA["tau"].get("sweep_cut_VHz", float("inf")),
+    )
+    if isinstance(raw_sweep_cut, dict):
+        sweep_cut_val = float(raw_sweep_cut.get(volt, float("inf")))
+    else:
+        sweep_cut_val = float(raw_sweep_cut)
 
     tau_cfg = dict(TOML_DATA["tau"])
     tau_cfg["nu_cut"] = nu_cut_val
+    tau_cfg["sweep_cut_VHz"] = sweep_cut_val
 
     return {
         "material": mat,

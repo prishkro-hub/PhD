@@ -60,7 +60,6 @@ g_min = 1.5
 g_max = 4.5
 pwr_min = -35.0
 pwr_max = -11.0
-nu_cut = 9702.0
 fit_normalized_ratio = true
 # Safeguard floor & relative weight for per-pwoer hybrid sigma
 sigma_min_floor = 1.5e-7
@@ -127,7 +126,7 @@ LW_um = 5.0
 hfss_prefix = "LS5LW5_"
 hfss_length_m = 0.0135
 hfss_edc_energy_2d = 5.8015e-11
-nu_cut_hz = {"3V" = 14834.3, "5V" = 9702.2, "10V" = 4070.9 }
+sweep_cut_VHz = 1650.0
 
 [resonators.Al-Sapp.7308_MHz]
 f0_GHz = 7.308

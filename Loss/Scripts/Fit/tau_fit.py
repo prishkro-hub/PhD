@@ -196,7 +196,7 @@ if __name__ == "__main__":
         sampler = emcee.EnsembleSampler(
             N_WALKERS, N_DIM, log_probability,
             moves=[
-                (emcee.moves.StretchMove(a=2.0), 0.7),
+                (emcee.moves.StretchMove(a=3.5), 0.7),
                 (emcee.moves.DEMove(), 0.2),
                 (emcee.moves.DESnookerMove(), 0.1)
             ],

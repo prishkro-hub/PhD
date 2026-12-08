@@ -72,8 +72,8 @@ def detect_straggler_burnin(chain, buffer_steps=100, mad_Limit=6.0):
     return 0
 
 # Walker pruning thresholds
-MAX_DELTA_LOGPROB = 25.0  # Reject walkers with median log_prob > 25 below best walker
-MAD_THRESHOLD = 5.0       # Reject walkers > 5 MAD away from ensemble median
+MAX_DELTA_LOGPROB = 15.0        # Solid hard cutoff (15-25 for d=4)
+MAX_SIGMA = 4.0       # Applied to Gaussian MAD (1.4826 * MAD)
 
 # =====================================
 # 3. LOAD CHAIN / BACKEND FOR ANALYSIS
@@ -113,38 +113,55 @@ def load_chain_data(chain_path, n_walkers=32, ndim=3):
 # =====================================
 # 4. PRUNE EVEN MORE STUCK WALKERS
 # =====================================
-def prune_stuck_walkers(chain, log_probs, max_delta_lp=25.0, mad_thresh=5.0):
+def prune_stuck_walkers(chain, log_probs, max_delta_lp, param_sigma_thresh):
     """
-    Identifies and removes stranded walkers along axis=1 using median log-probability
-    and Median Absolute Deviation (MAD) across walkers.
+    Identifies and removes stranded walkers along axis=1 using:
+     1. One-sided median log-prob below ensemble median.
+     2. Walker-median parameter offset measured against the full posterior
+        (staying O(1) instead of shrinking as 1/sqrt(N_steps)).
+     3. Zero-variance check for walkers frozen at a single point.
     """
     half_idx = max(1, chain.shape[0] // 2)
-    walker_med_lp = np.median(log_probs[half_idx:, :], axis=0)
-    best_med_lp = np.max(walker_med_lp)
+    lp_half = log_probs[half_idx:, :]
+    ch_half = chain[half_idx:, :, :]
 
-    # 1. Log-probability filter
-    lp_mask = (best_med_lp - walker_med_lp) <= max_delta_lp
+    # 1. Log-probability filter (anchored to ensemble median, one-sided)
+    walker_med_lp = np.median(lp_half, axis=0)
+    ens_med_lp = np.median(walker_med_lp)
+    delta_lp = ens_med_lp - walker_med_lp
+    lp_mask = delta_lp <= max_delta_lp
 
-    # 2. Parameter MAD filter across walkers
-    walker_med_params = np.median(chain[half_idx:, :, :], axis=0)
-    ens_median = np.median(walker_med_params, axis=0)
-    mad = np.median(np.abs(walker_med_params - ens_median), axis=0)
-    mad = np.where(mad < 1e-12, 1.0, mad)
+    # 2. Parameter filter against FULL posterior width (Gaussian-scaled MAD)
+    walker_med_params = np.median(ch_half, axis=0)              # (N_walkers, N_dim)
+    post_samples = ch_half.reshape(-1, ch_half.shape[2])        # (N_steps/2 * N_walkers, N_dim)
+    post_med = np.median(post_samples, axis=0)
+    post_sigma = 1.4826 * np.median(np.abs(post_samples - post_med), axis=0)
+    post_sigma = np.where(post_sigma < 1e-12, 1.0, post_sigma)
 
-    max_dev = np.max(np.abs(walker_med_params - ens_median) / mad, axis=1)
-    mad_mask = max_dev <= mad_thresh
+    max_dev_sigma = np.max(np.abs(walker_med_params - post_med) / post_sigma, axis=1)
+    param_mask = max_dev_sigma <= param_sigma_thresh
 
-    good_mask = lp_mask & mad_mask
+    # 3. Frozen-walker check (stuck accepting 0 moves, even if near the peak)
+    not_frozen = np.std(lp_half, axis=0) > 1e-8
+
+    good_mask = lp_mask & param_mask & not_frozen
     bad_indices = np.where(~good_mask)[0]
 
     if len(bad_indices) > 0:
-        print(f"\n[PRUNING] Filtering out {len(bad_indices)} stuck walker(s): {bad_indices.tolist()}")
+        print(f"\n[PRUNING] Fitering out {len(bad_indices)} stuck walker(s): {bad_indices.tolist()}")
         for idx in bad_indices:
-            p_stuck, k_stuck, t0_stuck, t_bg_stuck = walker_med_params[idx]
+            reasons = []
+            if not lp_mask[idx]:
+                reasons.append(f"d_logP={delta_lp[idx]:.1f}")
+            if not param_mask[idx]:
+                reasons.append(f"max_dev={max_dev_sigma[idx]:.1}sig")
+            if not not_frozen[idx]:
+                reasons.append("frozen")
+            p_s, g_s, t0_s, tbg_s = walker_med_params[idx]
             print(
-                f"   -> Walker {idx:2d}: p_tau={p_stuck:.2f} D, "
-                f"Gamma_1={k_stuck:.2f} MHz, tan0={t0_stuck:.2f}, tan_bg={t_bg_stuck:.2f} "
-                f"(median log_prob={walker_med_lp[idx]:.1f} vs best={best_med_lp:.1f})"
+                f"  -> Walkers {idx:2d} [{', '.join(reasons)}]: "
+                f"p_tau={p_s:.2f} D, Gamma_1={g_s:.2f} MHz, tan0={t0_s:.2f}, tan_bg={tbg_s:.2f} "
+                f"(med log_prob={walker_med_lp[idx]:.1f} vs ens={ens_med_lp:.1f})"
             )
 
     return chain[:, good_mask, :], log_probs[:, good_mask]
@@ -174,7 +191,7 @@ def analyze_bloch_fit(chain_file):
 
     # 2a. Filter out stuck walkers along axis=1
     chain, log_probs = prune_stuck_walkers(
-        chain, log_probs, max_delta_lp=MAX_DELTA_LOGPROB, mad_thresh=MAD_THRESHOLD
+        chain, log_probs, MAX_DELTA_LOGPROB, MAX_SIGMA
     )
 
     # 2b. Auto-trim any late-converging straggler steps (like the jump at step ~1600)

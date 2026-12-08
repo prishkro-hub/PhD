@@ -1,12 +1,14 @@
-import sys
 import os
+import sys
+
 os.environ["HDF5_USE_FILE_LOCKING"] = "FALSE"
 
-import pandas as pd
-import numpy as np
-import matplotlib.pyplot as plt
-import emcee
 from pathlib import Path
+
+import emcee
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 
 try:
     import corner
@@ -206,7 +208,7 @@ def analyze_bloch_fit(chain_file):
             print(f"[WARNING] Chains shorter than 50*tau ({n_steps + MANUAL_CUT_EFFECTIVE} < {rec_len})")
         else:
             print(f"[SUCCESS] Chains well-converged! ({n_steps} post-cut steps)")
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         print(f"\n[WARNING] Could not calculate autocorrelation: {e}")
         max_tau = 0.0
 
@@ -295,7 +297,7 @@ def analyze_bloch_fit(chain_file):
         plt.close()
 
     # 8. Plotting: 1D Posterior Histograms (Percentage of Samples per Bin)
-    fig_hist, axes_hist = plt.subplots(1, NDIM, figsize=(15, 5))
+    _, axes_hist = plt.subplots(1, NDIM, figsize=(15, 5))
     weights_pct = np.full(len(flat_samples), 100.0 / len(flat_samples))
 
     for i in range(NDIM):
