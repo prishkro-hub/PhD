@@ -3,6 +3,12 @@
 # =============================================
 
 [tan_tau0_results.Al-Sapp.6427_MHz.3V]
+log10_tan_bg = -5.1960
+tan_bg_sig_m = 0.0195
+tan_bg_sig_p = 0.0153
+log10_tan0 = -5.1232
+log10_Nc = 1.8002
+beta = 0.2919
 
 [tan_tau0_results.Al-Sapp.6427_MHz.5V]
 log10_tan_bg = -5.2001
@@ -33,16 +39,18 @@ beta = 0.3020
 # =============================================
 
 [tau_results.Al-Sapp.6789_MHz.3V]
-p_tau_D = 23.1866
-log10_G1_MHz = -0.2690
-log10_tan0 = -5.0653
-log10_tan_bg = -5.5311
+p_tau_D = 24.2587
+log10_G1_MHz = -0.1581
+log10_tan0 = -5.0652
+log10_tan_bg = -5.5267
 
 [tau_results.Al-Sapp.6789_MHz.5V]
-p_tau_D = 25.5159
-log10_G1_MHz = -0.6319
+p_tau_D = 25.5158
+log10_G1_MHz = -0.6385
 log10_tan0 = -5.0644
 log10_tan_bg = -5.5185
+
+[tau_results.Al_Sapp.6789_MHz.Joint_3V_5V]
 
 # =============================================
 # 2. FITTED INTRINSIC S-LOSS (tan_s0) PARAMS
@@ -73,3 +81,21 @@ p_tau_D = 49.7376
 log10_G1_MHz = 0.3373
 log10_tan0 = -5.1382
 log10_tan_bg = -5.1524
+
+[tau_results.Al-Sapp.6789_MHz.Joint_3V_5V]
+p_tau_D = 25.0238
+log10_G1_MHz = -0.1320
+log10_tan0 = -5.0650
+log10_tan_bg = -5.5231
+
+[tau_results.Al-Sapp.6427_MHz.3V]
+p_tau_D = 53.6118
+log10_G1_MHz = 0.9929
+log10_tan0 = -5.1606
+log10_tan_bg = -5.1565
+
+[tau_results.Al-Sapp.6427_MHz.Joint_3V_5V]
+p_tau_D = 49.1619
+log10_G1_MHz = 0.8616
+log10_tan0 = -5.1591
+log10_tan_bg = -5.1546

@@ -1,46 +1,39 @@
 import sys
-from pathlib import Path
 import time
+from pathlib import Path
 
 import numpy as np
 import numpy.polynomial.legendre as leg
 import pandas as pd
 from numba import njit, prange
-from schwimmbad import MPIPool
 
 # =====================================
 # 1. DIRECTORY & CONFIGURATION
 # =====================================
-# Inject the root 'Scripts' directory into Python's path and import the config
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from project_config import get_paths, get_fitted_stage_params, snapshot_config
+from project_config import get_fitted_stage_params, get_paths, snapshot_config
 
-# Fetch paths for the currently active route
 cfg = get_paths()
 
-DATA_DIR = cfg["data_dir"]
+IS_JOINT = cfg["is_joint"]
+TARGET_VOLTAGES = cfg["voltages"]
 COMP_DIR = cfg["comp_dir"]
-
-INPUT_FILE = cfg["clean_csv"]
-GRID_FILE = cfg["tau_grid"]
 OUTPUT_FILE = cfg["processed_csv"]
 
 SPATIAL_MODE = cfg["spatial_mode"]
 SPATIAL_FILE = cfg["spatial_npz"]
 N_SPATIAL = cfg["solver"]["n_spatial"]
-N_GRID = cfg["solver"]["n_grid"]
 
 # =====================================
-# 2. CONSTANTS & QUADRATURE ARRAYS
+# 2. CONSTANTS, SPATIAL NODES & FITTED PARAMS
 # =====================================
-V_BIAS = cfg["V_bias"]
 DEBYE = 3.33564e-30
 HBAR = 1.054571817e-34
 
-RABI_COEFF = (DEBYE / HBAR) * 1e-9          # Converts (p [D] * E_ac [v/m]) to GHz
+RABI_COEFF = (DEBYE / HBAR) * 1e-9          # Converts (p [D] * E_ac [V/m]) to GHz
 V_COEFF = (2.0 * DEBYE / HBAR) * 1e-18      # Converts (2 * p [D] * dE_dt [V/(m*s)]) to GHz^2
 
-NN = cfg["solver"]["nn_cutoff"]  # Stable cutoff
+NN = cfg["solver"]["nn_cutoff"]
 SQRT_NN = np.sqrt(NN)
 N_QUAD = cfg["solver"]["n_quad"]
 x_leg, w_leg = leg.leggauss(N_QUAD)
@@ -68,20 +61,14 @@ if SPATIAL_MODE in ("burin_log_pdf", "burin_ac_only"):
     R_MIN = R_MAX / (2.0 * R_MAX - 1.0)
     x_u, w_u = leg.leggauss(N_SPATIAL)
     u_min, u_max = np.log(R_MIN), np.log(R_MAX)
-    u_nodes = 0.5 * (u_max - u_min) * x_u + 0.5 * (u_max + u_min)
+    u_nodes = 0.5 * (u_max - u_min) * x_u + 0.5 * (u_max - u_min)
     R_AC_NODES = np.exp(u_nodes)
-    if SPATIAL_MODE == "burin_log_pdf":
-        R_DC_NODES = R_AC_NODES.copy()
-    else:
-        R_DC_NODES = np.ones_like(R_AC_NODES)
+    R_DC_NODES = R_AC_NODES.copy() if SPATIAL_MODE == "burin_log_pdf" else np.ones_like(R_AC_NODES)
     W_R_NODES = 0.5 * w_u
 elif SPATIAL_MODE in ("hfss_histogram", "hfss_ac_only"):
     mask = r_abs > 1e-6
     R_AC_NODES = r_abs[mask]
-    if SPATIAL_MODE == "hfss_histogram":
-        R_DC_NODES = R_AC_NODES.copy()
-    else:
-        R_DC_NODES = np.ones_like(R_AC_NODES)
+    R_DC_NODES = R_AC_NODES.copy() if SPATIAL_MODE == "hfss_histogram" else np.ones_like(R_AC_NODES)
     W_R_NODES = W_k[mask] / np.sum(W_k[mask])
     R_MIN = float(np.min(R_AC_NODES))
 elif SPATIAL_MODE == "uniform":
@@ -92,17 +79,22 @@ elif SPATIAL_MODE == "uniform":
 else:
     raise ValueError(f"Unknown SPATIAL_MODE: {SPATIAL_MODE}")
 
-# MCMC Parameters
+# Pulls [tau_results.<mat>.<res>.Joint_3V_5V] in joint mode or [....5V] in single mode
 tau_fit = get_fitted_stage_params("tau_results")
 P_TAU_D = float(tau_fit["p_tau_D"])
 G1_GHZ = 10.0 ** (float(tau_fit["log10_G1_MHz"]) - 3.0)
 TAN0 = 10.0 ** float(tau_fit["log10_tan0"])
 
-if "log10_tan_bg" in tau_fit:
-    TAN_BG = 10.0 ** float(tau_fit["log10_tan_bg"])
-else:
-    bg_fit = get_fitted_stage_params("tan_tau0_results")
-    TAN_BG = 10.0 ** float(bg_fit["log10_tan_bg"])
+
+def get_tan_bg(volt_str):
+    """Supports per-voltage tan_bg (PER_VOLTAGE_BG=1), shared tan_bg, or stage-1 fallback."""
+    per_v_key = f"log10_tan_bg_{volt_str}"
+    if per_v_key in tau_fit:
+        return 10.0 ** float(tau_fit[per_v_key])
+    if "log10_tan_bg" in tau_fit:
+        return 10.0 ** float(tau_fit["log10_tan_bg"])
+    bg_fit = get_fitted_stage_params("tan_tau0_results", volt=volt_str)
+    return 10.0 ** float(bg_fit["log10_tan_bg"])
 
 # =====================================
 # 3. CRACK-NICOLSON & HYBRID LOSS ENGINE
@@ -274,64 +266,87 @@ def compute_unit_loss_curve(
 
 
 # =====================================
-# 4. LOAD EXPERIMENTAL DATA & MPI WORKER
+# 4. LOAD EXPERIMENTAL DATA & EXECUTE
 # =====================================
-def load_loss_data(filepath):
+def load_loss_data(filepath, v_bias):
     df = pd.read_csv(filepath)
-    n_data = df["photon_number"].values
-    loss_data = df["loss_tangent"].values
-    nu = df["bias_frequency"].values
-    power = df["drive_power"].values
+    df.columns = df.columns.str.strip()
 
-    # Unprojected DC sweep rate
-    dE_dt = 2.0 * V_BIAS * nu * E_mean
-    E_ac = E_vac * np.sqrt(n_data)
+    n_data = df["photon_number"].values.astype(np.float64)
+    loss_data = df["loss_tangent"].values.astype(np.float64)
+    nu = df["bias_frequency"].values.astype(np.float64)
+    power = df["drive_power"].values.astype(np.float64)
 
-    valid_mask = np.isfinite(n_data) & np.isfinite(loss_data)
-
-    return (
-        dE_dt[valid_mask],
-        loss_data[valid_mask],
-        E_ac[valid_mask],
-        n_data[valid_mask],
-        nu[valid_mask],
-        power[valid_mask]
+    valid_mask = (
+        np.isfinite(n_data)
+        & np.isfinite(loss_data)
+        & np.isfinite(nu)
+        & (n_data > 0) # type: ignore
+        & (nu >= 0) # type: ignore
     )
 
+    n_data = n_data[valid_mask]
+    loss_data = loss_data[valid_mask]
+    nu = nu[valid_mask]
+    power = power[valid_mask]
 
-GLOBAL_EB, GLOBAL_LOSS, GLOBAL_E_AC, GLOBAL_NPH, GLOBAL_NU, GLOBAL_DRIVE = load_loss_data(INPUT_FILE)
+    dE_dt = 2.0 * v_bias * nu * E_mean
+    E_ac = E_vac * np.sqrt(n_data)
+    return dE_dt, loss_data, E_ac, n_data, nu, power
+
 
 if __name__ == "__main__":
     start_time = time.time()
-
-    # Snapshot exact startup configs before any long run starts
     snapshot_config(COMP_DIR, tag="tau_compute")
 
-    unit_loss = compute_unit_loss_curve(
-        P_TAU_D, G1_GHZ, GLOBAL_EB, GLOBAL_E_AC,
-        U_W, Y_W, Y_N, SIN_U, COS_U, SIN2_U,
-        NN, SQRT_NN, RABI_COEFF, V_COEFF,
-        R_AC_NODES, R_DC_NODES, W_R_NODES
-    )
+    mode_label = f"JOINT ({', '.join(TARGET_VOLTAGES)})" if IS_JOINT else f"SINGLE ({TARGET_VOLTAGES[0]})"
+    print(f"--- STARTING TAU COMPUTE [{mode_label}] ({SPATIAL_MODE}) ---", flush=True)
+    print(f"Parameters: p_tau={P_TAU_D:.4f} D, G1={G1_GHZ*1e3:.4f} MHz, tan0={TAN0:.4e}", flush=True)
 
-    tau_loss = TAN0 * unit_loss
-    tau_plus_bg = TAN_BG + tau_loss
+    dfs_out = []
+    for v_str in TARGET_VOLTAGES:
+        v_cfg = get_paths(volt=v_str)
+        v_bias = float(v_cfg["V_bias"])
+        tan_bg_v = get_tan_bg(v_str)
 
-    S_loss = GLOBAL_LOSS - tau_plus_bg
+        eb_v, loss_v, eac_v, nph_v, nu_v, drive_v = load_loss_data(v_cfg["clean_csv"], v_bias)
 
+        unit_loss = compute_unit_loss_curve(
+            P_TAU_D, G1_GHZ, eb_v, eac_v,
+            U_W, Y_W, Y_N, SIN_U, COS_U, SIN2_U,
+            NN, SQRT_NN, RABI_COEFF, V_COEFF,
+            R_AC_NODES, R_DC_NODES, W_R_NODES
+        )
 
-    df_out = pd.DataFrame({
-        "power": GLOBAL_DRIVE,
-        "bias_frequency": GLOBAL_NU,
-        "n_ph": GLOBAL_NPH,
-        "dE_dt": GLOBAL_EB,
-        "y_exp": GLOBAL_LOSS,
-        "y_tau": tau_loss,
-        "y_S": S_loss
-    })
+        tau_loss = TAN0 * unit_loss
+        s_loss = loss_v - (tan_bg_v + tau_loss)
+
+        df_v = pd.DataFrame({
+            "power": drive_v,
+            "bias_frequency": nu_v,
+            "n_ph": nph_v,
+            "dE_dt": eb_v,
+            "y_exp": loss_v,
+            "y_tau": tau_loss,
+            "y_S": s_loss,
+            "V_bias": np.full(len(loss_v), v_bias, dtype=np.float64),
+            "voltage": v_str,
+        })
+        dfs_out.append(df_v)
+
+        # In joint mode, also write per-voltage slices inside Joint/3V_5V/Compute/
+        # without touching the standalone 3V/ or 5V/ folders
+        if IS_JOINT:
+            per_v_path = COMP_DIR / f"processed_compute_{v_str}.csv"
+            df_v.to_csv(per_v_path, index=False)
+            print(
+                f"  [{v_str}] N={len(df_v)} | tan_bg={tan_bg_v:.4e} | Saved slice to {per_v_path.name}",
+                flush=True,
+            )
+
+    df_combined = pd.concat(dfs_out, ignore_index=True)
+    df_combined.to_csv(OUTPUT_FILE, index=False)
 
     elapsed = time.time() - start_time
-
-    df_out.to_csv(OUTPUT_FILE, index=False)
-    print(f"--- COMPUTATION COMPLETE IN {elapsed:.2f} SECONDS!", flush=True)
-    print(f"--- CURVES SAVED TO {OUTPUT_FILE} ---", flush=True)
+    print(f"--- COMPUTATION COMPLETE IN {elapsed:.2f} SECONDS! ---", flush=True)
+    print(f"--- CURVES SAVED TO {OUTPUT_FILE} (Total N={len(df_combined)}) ---", flush=True)

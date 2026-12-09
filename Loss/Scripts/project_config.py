@@ -20,8 +20,39 @@ with open(CONFIG_TOML_PATH, "rb") as f:
 # Global variables controlling the active pipeline target with qsub -v override option
 ACTIVE_MATERIAL = os.environ.get("ACTIVE_MATERIAL", TOML_DATA["active"]["material"])
 ACTIVE_RES = os.environ.get("ACTIVE_RES", TOML_DATA["active"]["resonator"])
-ACTIVE_VOLTAGE = os.environ.get("ACTIVE_VOLTAGE", TOML_DATA["active"]["voltage"])
 ACTIVE_SPATIAL_MODE = os.environ.get("ACTIVE_SPATIAL_MODE", TOML_DATA["active"]["spatial_mode"])
+
+_joint_env = os.environ.get("JOINT_VOLTAGES", "").strip()
+ACTIVE_VOLTAGE = (
+    _joint_env
+    if _joint_env
+    else os.environ.get("ACTIVE_VOLTAGE", TOML_DATA["active"]["voltage"])
+)
+
+
+def parse_voltage_spec(volt):
+    """
+    Normalizes a single voltage ('5V') or joint spec ('3V+5V', '3V,5V', 'Joint_3V_5V', ['3V', '5V'])
+    into (is_joint, voltages_list, folder_tag, v_bias_or_None).
+    """
+    if isinstance(volt, (list, tuple)):
+        raw_parts = [str(v).strip() for v in volt if str(v).strip()]
+    else:
+        s = str(volt).strip()
+        if s.lower().startswith("joint_"):
+            s = s[6:]
+        raw_parts = [p for p in re.split(r"[,+_\s]+", s) if p]
+
+    # Normalize to canonical '3V', '5V', ... and sort numerically so '5V+3V' == '3V+5V'
+    nums_and_tags = sorted(
+        {(float(p.upper().replace("V", "")), f"{float(p.upper().replace('V', '')):g}V") for p in raw_parts},
+        key=lambda x: x[0],
+    )
+    voltages = [tag for _, tag in nums_and_tags]
+    is_joint = len(voltages) > 1
+    folder_tag = ("Joint_" + "_".join(voltages)) if is_joint else voltages[0]
+    v_bias = None if is_joint else nums_and_tags[0][0]
+    return is_joint, voltages, folder_tag, v_bias
 
 # Hardware / Physics parameters tied to specific resonators
 RESONATOR_SPECS = TOML_DATA["resonators"]
@@ -73,37 +104,43 @@ def update_config_cutoff(new_cutoff_hz, mat=ACTIVE_MATERIAL, res=ACTIVE_RES, vol
 
 
 def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=ACTIVE_SPATIAL_MODE):
-    """Dynamically builds all Data, Output, and Log paths for a specific combination."""
+    """Dynamically builds all Data, Output, and Log paths for single or joint voltages."""
+    assert volt is not None
+    is_joint, voltages, volt_tag, v_bias = parse_voltage_spec(volt)
 
     # 1. Base Paths
-    data_dir = ROOT_DIR / "Data" / mat / res / volt # type: ignore
-    out_base = ROOT_DIR / "Outputs" / mat / res / volt # type: ignore
-    log_base = ROOT_DIR / "Logs" / mat / res / volt # type: ignore
+    # 1. Base Paths
+    res_data_dir = ROOT_DIR / "Data" / mat / res # type: ignore
+    data_dir = res_data_dir if is_joint else (res_data_dir / volt_tag)
 
+    if is_joint:
+        combo_dir = "_".join(voltages)  # e.g., "3V_5V"
+        out_base = ROOT_DIR / "Outputs" / mat / res / "Joint" / combo_dir # type: ignore
+        log_base = ROOT_DIR / "Logs" / mat / res / "Joint" / combo_dir # type: ignore
+    else:
+        out_base = ROOT_DIR / "Outputs" / mat / res / volt_tag # type: ignore
+        log_base = ROOT_DIR / "Logs" / mat / res / volt_tag # type: ignore
     # 2. Output Paths (Compute & Fit)
     comp_dir = out_base / "Compute"
     fit_dir = out_base / "Fit"
     log_comp_dir = log_base / "Compute"
     log_fit_dir = log_base / "Fit"
 
-    # Ensure output folders exist before before the scripts try to write to them
     for d in [comp_dir / "Plots", fit_dir / "Plots", log_comp_dir, log_fit_dir]:
         d.mkdir(parents=True, exist_ok=True)
 
-    assert volt is not None
-    v_bias = float(volt.replace("V", ""))
     res_spec = RESONATOR_SPECS[mat][res]
 
-    # Empirical tau-S cutoff frequency for this specific resonator and voltage
+    # Cutoffs (applied per-voltage; joint fits load each voltage via get_paths(volt=v))
     nu_cut_map = res_spec.get("nu_cut_hz", {})
-    nu_cut_val = float(nu_cut_map.get(volt, float("inf")))
+    nu_cut_val = float(nu_cut_map.get(volt_tag, float("inf"))) if not is_joint else float("inf")
 
     raw_sweep_cut = res_spec.get(
         "sweep_cut_VHz",
         TOML_DATA["tau"].get("sweep_cut_VHz", float("inf")),
     )
     if isinstance(raw_sweep_cut, dict):
-        sweep_cut_val = float(raw_sweep_cut.get(volt, float("inf")))
+        sweep_cut_val = float(raw_sweep_cut.get(volt_tag, float("inf"))) if not is_joint else float("inf")
     else:
         sweep_cut_val = float(raw_sweep_cut)
 
@@ -115,9 +152,13 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
         "material": mat,
         "resonator": res,
         "spec": res_spec,
+        "is_joint": is_joint,
+        "voltages": voltages,
+        "volt_tag": volt_tag,
         "V_bias": v_bias,
         "spatial_mode": spatial,
         "nu_cut": nu_cut_val,
+        "sweep_cut_VHz": sweep_cut_val,
 
         # Stage hyperparameter dictionaries
         "solver": TOML_DATA["solver"],
@@ -126,14 +167,14 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
         "s_tls": dict(TOML_DATA["s_tls"]),
         "analysis": dict(TOML_DATA["analysis"]),
 
-        # Data & Grids (Read-Only inputs)
+        # Data & Grids
         "data_dir": data_dir,
-        "raw_csv": data_dir / "resonator_data.csv",
-        "clean_csv": data_dir / "resonator_data_clean.csv",
-        "spatial_npz": data_dir.parent / "hfss_spatial_data.npz",
-        "tau_grid": data_dir / f"loss_grid_tau_{spatial}.npz",
-        "s_grid": data_dir / f"loss_grid_S_{spatial}.npz",
-
+        "raw_csv": None if is_joint else (data_dir / "resonator_data.csv"),
+        "clean_csv": None if is_joint else (data_dir / "resonator_data_clean.csv"),
+        "spatial_npz": res_data_dir / "hfss_spatial_data.npz",
+        "tau_grid": None if is_joint else (data_dir / f"loss_grid_tau_{spatial}.npz"),
+        "tau_grids": {v: res_data_dir / v / f"loss_grid_tau_{spatial}.npz" for v in voltages},
+        "s_grid": None if is_joint else (data_dir / f"loss_grid_S_{spatial}.npz"),
 
         # Computed Outputs & Chains
         "comp_dir": comp_dir,
@@ -145,11 +186,10 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
 
         "tau_backend": fit_dir / f"tau_fit_{spatial}.h5",
         "tau_chain": fit_dir / f"tau_fit_{spatial}.csv",
-
         "s_backend": fit_dir / f"S_fit_{spatial}.h5",
         "s_chain": fit_dir / f"S_fit_{spatial}.csv",
 
-        "comparison_dir": ROOT_DIR / "Outputs" / mat / res / "Comparisons" # type: ignore
+        "comparison_dir": ROOT_DIR / "Outputs" / mat / res / "Comparisons",
     }
 
 FITTED_PARAMS_PATH = SCRIPTS_DIR / "fitted_params.toml"
@@ -173,7 +213,7 @@ def save_fitted_stage_params(
     [<stage_prefix>.<mat>.<res>.<volt>]
     Example stage_prefix values: "tau_results", "tan_s0_results", "s_tls_results"
     """
-    v_tag = f"{float(str(volt).upper().replace('V', '')):g}V"
+    _, _, v_tag, _ = parse_voltage_spec(volt)
     section_header = f"[{stage_prefix}.{mat}.{res}.{v_tag}]"
 
     lines = [section_header]
@@ -236,15 +276,15 @@ def get_fitted_stage_params(
         volt=ACTIVE_VOLTAGE,
 ):
     """Retrieves stored stage parameters for (stage_prefix, mat, res, volt)."""
-    volt_key = f"{float(str(volt).upper().replace('V', "")):g}V"
+    _, _, v_tag, _ = parse_voltage_spec(volt)
     entry = (
         FITTED_DATA.get(stage_prefix, {})
         .get(mat, {})
         .get(res, {})
-        .get(volt_key)
+        .get(v_tag)
     )
     if entry is None:
-        raise KeyError(f"Missing [{stage_prefix}.{mat}.{res}.{volt_key}] in {FITTED_PARAMS_PATH}")
+        raise KeyError(f"Missing [{stage_prefix}.{mat}.{res}.{v_tag}] in {FITTED_PARAMS_PATH}")
     return dict(entry)
 
 def snapshot_config(target_dir, tag="run"):

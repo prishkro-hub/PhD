@@ -30,13 +30,12 @@ FIT_DIR = cfg["fit_dir"]
 PLOTS_DIR = FIT_DIR / "Plots"
 SPATIAL_MODE = cfg["spatial_mode"]
 
-CHAIN_FILE = FIT_DIR / f"tau_fit_{SPATIAL_MODE}.csv"
+CHAIN_FILE = cfg["tau_chain"]
 PLOT_PREFIX = f"tau_{SPATIAL_MODE}"
 
-N_WALKERS = 32
-NDIM = 4
+N_WALKERS = cfg["tau"]["n_walkers"]
 MANUAL_CUT = 800
-MIN_BURN_IN = 500  # Increased for a 10000-step MCMC run
+MIN_BURN_IN = 500
 
 # Optional saving logic to automate procedures
 SAVE_TO_FITTED_TOML = True
@@ -78,42 +77,84 @@ MAX_SIGMA = 4.0       # Applied to Gaussian MAD (1.4826 * MAD)
 # =====================================
 # 3. LOAD CHAIN / BACKEND FOR ANALYSIS
 # =====================================
-def load_chain_data(chain_path, n_walkers=32, ndim=3):
-    """
-    Loads 3D chain (n_steps, n_walkers, ndim) and 2D log_probs (n_steps, n_walkers)
-    directly from an emcee .h5 backend or a flat .csv file.
-    """
+def build_param_metadata(param_cols):
+    """Maps CSV column names to summary labels, units, LaTeX labels, and TOML keys."""
+    labels_text, units, plot_labels, toml_keys = [], [], [], []
+    for col in param_cols:
+        if col == "p_val":
+            labels_text.append("p_tau")
+            units.append("D")
+            plot_labels.append(r"$p_\tau$")
+            toml_keys.append("p_tau_D")
+        elif col == "log_k1_MHz":
+            labels_text.append("Gamma_1")
+            units.append("MHz")
+            plot_labels.append(r"$\Gamma_1^\tau$")
+            toml_keys.append("log10_G1_MHz")
+        elif col == "log_tan0":
+            labels_text.append("tan_0")
+            units.append("")
+            plot_labels.append(r"$\tan(\delta_0)$")
+            toml_keys.append("log10_tan0")
+        elif col == "log_tan_bg":
+            labels_text.append("tan_bg")
+            units.append("")
+            plot_labels.append(r"$\tan(\delta_{bg})$")
+            toml_keys.append("log10_tan_bg")
+        elif col.startswith("log_tan_bg_"):
+            v_lbl = col.replace("log_tan_bg_", "")
+            labels_text.append(f"tan_bg_{v_lbl}")
+            units.append("")
+            plot_labels.append(rf"$\tan(\delta_{{bg,{v_lbl}}})$")
+            toml_keys.append(f"log10_tan_bg_{v_lbl}")
+        else:
+            labels_text.append(col)
+            units.append("")
+            plot_labels.append(col)
+            toml_keys.append(col)
+    return labels_text, units, plot_labels, toml_keys
+
+
+def load_chain_data(chain_path, n_walkers=32, voltages=None):
+    """Loads (chain, log_probs, param_cols) from an emcee .h5 backend or .csv file."""
     if not chain_path.exists():
         print(f"Error: Could not find {chain_path}. Skipping...")
-        return None, None
+        return None, None, None
 
     if chain_path.suffix in [".h5", ".hdf5"]:
         reader = emcee.backends.HDFBackend(str(chain_path), read_only=True)
-        chain = reader.get_chain()          # Native shape: (n_steps, n_walkers, ndim)
-        log_probs = reader.get_log_prob()   # Native shape: (n_steps, n_walkers)
+        chain = reader.get_chain()
+        log_probs = reader.get_log_prob()
         assert chain is not None
+        ndim = chain.shape[2]
+        if ndim == 4:
+            param_cols = ["p_val", "log_k1_MHz", "log_tan0", "log_tan_bg"]
+        elif voltages is not None and ndim == 3 + len(voltages):
+            param_cols = ["p_val", "log_k1_MHz", "log_tan0"] + [f"log_tan_bg_{v}" for v in voltages]
+        else:
+            param_cols = ["p_val", "log_k1_MHz", "log_tan0"] + [f"log_tan_bg_{i}" for i in range(ndim - 3)]
         print(f"Successfully loaded HDF5 backend from {chain_path.name} | Shape: {chain.shape}")
-        return chain, log_probs
+        return chain, log_probs, param_cols
 
-    # Fallback for older CSV chains
     df = pd.read_csv(chain_path)
     df.columns = df.columns.str.strip()
-    cols = ["p_val", "log_k1_MHz", "log_tan0", "log_tan_bg"]
-    if not all(c in df.columns for c in cols):
-        print(f"Error: CSV missing required columns. Found: {df.columns.to_list()}")
-        return None, None
+    if "log_prob" not in df.columns:
+        print(f"Error: CSV missing 'log_prob'. Found: {df.columns.to_list()}")
+        return None, None, None
 
+    param_cols = [c for c in df.columns if c != "log_prob"]
+    ndim = len(param_cols)
     n_steps = len(df) // n_walkers
     df = df.iloc[: n_steps * n_walkers]
-    chain = df[cols].values.reshape(n_steps, n_walkers, ndim)
-    log_probs = df["log_prob"].values.reshape(n_steps, n_walkers) # type: ignore
+    chain = df[param_cols].values.reshape(n_steps, n_walkers, ndim)
+    log_probs = df["log_prob"].values.reshape(n_steps, n_walkers)  # type: ignore
     print(f"Successfully loaded CSV data from {chain_path.name} | Shape: {chain.shape}")
-    return chain, log_probs
+    return chain, log_probs, param_cols
 
 # =====================================
 # 4. PRUNE EVEN MORE STUCK WALKERS
 # =====================================
-def prune_stuck_walkers(chain, log_probs, max_delta_lp, param_sigma_thresh):
+def prune_stuck_walkers(chain, log_probs, max_delta_lp, param_sigma_thresh, labels_text):
     """
     Identifies and removes stranded walkers along axis=1 using:
      1. One-sided median log-prob below ensemble median.
@@ -154,13 +195,14 @@ def prune_stuck_walkers(chain, log_probs, max_delta_lp, param_sigma_thresh):
             if not lp_mask[idx]:
                 reasons.append(f"d_logP={delta_lp[idx]:.1f}")
             if not param_mask[idx]:
-                reasons.append(f"max_dev={max_dev_sigma[idx]:.1}sig")
+                reasons.append(f"max_dev={max_dev_sigma[idx]:.1f}sig")
             if not not_frozen[idx]:
                 reasons.append("frozen")
-            p_s, g_s, t0_s, tbg_s = walker_med_params[idx]
+            param_str = ", ".join(
+                f"{lbl}={val:.2f}" for lbl, val in zip(labels_text, walker_med_params[idx])
+            )
             print(
-                f"  -> Walkers {idx:2d} [{', '.join(reasons)}]: "
-                f"p_tau={p_s:.2f} D, Gamma_1={g_s:.2f} MHz, tan0={t0_s:.2f}, tan_bg={tbg_s:.2f} "
+                f"  -> Walker {idx:2d} [{', '.join(reasons)}]: {param_str} "
                 f"(med log_prob={walker_med_lp[idx]:.1f} vs ens={ens_med_lp:.1f})"
             )
 
@@ -173,15 +215,15 @@ def analyze_bloch_fit(chain_file):
     PLOTS_DIR.mkdir(parents=True, exist_ok=True)
     print(f"\n{'='*50}\nANALYZING STEP 3 FIT ({CHAIN_FILE})\n{'='*50}")
 
-    chain, log_probs = load_chain_data(chain_file, N_WALKERS, NDIM)
+    chain, log_probs, param_cols = load_chain_data(chain_file, N_WALKERS, cfg["voltages"])
     if chain is None:
         return None
 
-    n_steps_total, n_walkers_loaded, _ = chain.shape
+    ndim = chain.shape[2]
 
-    # Convert log10 parameters to physical units: Gamma_1
-    # chain[:, :, 1] = 10.0 ** chain[:, :, 1]
-    # chain[:, :, 2] = 10.0 ** chain[:, :, 2]
+    labels_text, units, plot_labels, toml_keys = build_param_metadata(param_cols)
+
+    n_steps_total, n_walkers_loaded, _ = chain.shape
 
     # 1. Apply initial manual warm-up cut
     if n_steps_total > MANUAL_CUT:
@@ -191,7 +233,7 @@ def analyze_bloch_fit(chain_file):
 
     # 2a. Filter out stuck walkers along axis=1
     chain, log_probs = prune_stuck_walkers(
-        chain, log_probs, MAX_DELTA_LOGPROB, MAX_SIGMA
+        chain, log_probs, MAX_DELTA_LOGPROB, MAX_SIGMA, labels_text
     )
 
     # 2b. Auto-trim any late-converging straggler steps (like the jump at step ~1600)
@@ -208,10 +250,6 @@ def analyze_bloch_fit(chain_file):
     print(f"[INFO] Active ensemble: {n_good_walkers}/{n_walkers_loaded} walkers over {n_steps} steps.")
 
     # 3. Autocorrelation Analysis
-    labels_text = ["p_tau", "Gamma_1", "tan_0", "tan_bg"]
-    units = ["D", "MHz", "", ""]
-    plot_labels = [r"$p_\tau$", r"$\Gamma_1^\tau$", r"$\tan(\delta_0)$", r"$\tan(\delta_{bg})$"]
-
     try:
         tau_array = emcee.autocorr.integrated_time(chain, tol=0)
         max_tau = float(np.max(tau_array))
@@ -251,7 +289,7 @@ def analyze_bloch_fit(chain_file):
         chain_post = chain
         log_probs_post = log_probs
 
-    flat_samples = chain_post.reshape(-1, NDIM)
+    flat_samples = chain_post.reshape(-1, ndim)
     flat_log_probs = log_probs_post.flatten() # type: ignore
 
     # 5. Parameter Extraction (MAP & Posterior Percentiles)
@@ -265,7 +303,7 @@ def analyze_bloch_fit(chain_file):
     print(f"\n{'Parameter':<15} | {'MAP (Best Fit)':<15} | {'Median (Posterior)':<25}")
     print("-" * 65)
     summary_data = []
-    for i in range(NDIM):
+    for i in range(ndim):
         val_fmt = "{:.4f}"
         print(
             f"{labels_text[i]:<15} | {val_fmt.format(map_vals[i]):<15} | "
@@ -284,8 +322,8 @@ def analyze_bloch_fit(chain_file):
     n_post = chain_post.shape[0]
     step_axis = np.arange(MANUAL_CUT_EFFECTIVE + extra_burn, MANUAL_CUT_EFFECTIVE + extra_burn + n_post)
 
-    fig, axes = plt.subplots(NDIM, figsize=(12, 10), sharex=True)
-    for i in range(NDIM):
+    fig, axes = plt.subplots(ndim, figsize=(12, 10), sharex=True)
+    for i in range(ndim):
         ax = axes[i]
         ax.plot(step_axis, chain_post[:, :, i], "k", alpha=0.3)
         ax.axhline(median[i], color="red", linestyle="--", linewidth=1.2, label="Median" if i == 0 else None)
@@ -318,10 +356,10 @@ def analyze_bloch_fit(chain_file):
         plt.close()
 
     # 8. Plotting: 1D Posterior Histograms (Percentage of Samples per Bin)
-    _fig_hist, axes_hist = plt.subplots(1, NDIM, figsize=(15, 5))
+    _fig_hist, axes_hist = plt.subplots(1, ndim, figsize=(15, 5))
     weights_pct = np.full(len(flat_samples), 100.0 / len(flat_samples))
 
-    for i in range(NDIM):
+    for i in range(ndim):
         ax = axes_hist[i]
         ax.hist(flat_samples[:, i], bins=80, weights=weights_pct, alpha=0.6, color="maroon")
         ax.axvline(median[i], color="k", linestyle="dashed", linewidth=2, label=f"Median: {median[i]:.3g}")
@@ -338,7 +376,7 @@ def analyze_bloch_fit(chain_file):
     plt.savefig(PLOTS_DIR / f"{PLOT_PREFIX}_Hist.png", dpi=300, bbox_inches="tight")
     plt.close()
 
-    return pd.DataFrame(summary_data), median
+    return pd.DataFrame(summary_data), median, toml_keys
 
 
 # =====================================
@@ -348,20 +386,15 @@ if __name__ == "__main__":
     result = analyze_bloch_fit(CHAIN_FILE)
 
     if result is not None:
-        df_summary, median_vals = result
+        df_summary, median_vals, toml_keys = result
         print(f"\n{'='*50}\nCOMPILING SUMMARY TABLE\n{'='*50}")
         summary_path = FIT_DIR / f"Best_Parameters_{PLOT_PREFIX}.csv"
         df_summary.to_csv(summary_path, index=False)
         print(df_summary.to_string(index=False))
         print(f"\nSaved summary to: {summary_path}")
-
-        if SAVE_TO_FITTED_TOML:
-            save_fitted_stage_params(
-                "tau_results",
-                {
-                    "p_tau_D": float(median_vals[0]),
-                    "log10_G1_MHz": float(median_vals[1]),
-                    "log10_tan0": float(median_vals[2]),
-                    "log10_tan_bg": float(median_vals[3]),
-                },
-            )
+    
+    if SAVE_TO_FITTED_TOML:
+        save_fitted_stage_params(
+            "tau_results",
+            {k: float(v) for k, v in zip(toml_keys, median_vals)},
+        )

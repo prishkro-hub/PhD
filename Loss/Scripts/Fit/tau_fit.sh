@@ -37,7 +37,7 @@ export OMPI_MCA_mtl="^ofi"
 # 6. Define Specific Output Logs
 LOG_FILE="${LOGS}/Tau_Fit.log"
 
-echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME ---" > $LOG_FILE
+echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${JOINT_VOLTAGES:-${ACTIVE_VOLTAGE:-config_default}}) ---" > $LOG_FILE
 
 # 6. Execute with MPI
 mpirun -np 33 --bind-to none python -u Loss/Scripts/Fit/tau_fit.py >> $LOG_FILE 2>&1
