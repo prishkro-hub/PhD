@@ -21,12 +21,12 @@ nn_cutoff = 100
 # =============================================
 [tau]
 p_min = 1.0
-p_max= 50.0
+p_max= 100.0
 g_min = -2.5
 g_max = 3.0
 pwr_min = -75.0
 pwr_max = -11.0
-use_gamma1_prior = true
+use_gamma1_prior = false
 # Safeguard floors for dynamic sigma
 sigma_min_floor = 1.0e-7
 sigma_single_fallback = 2.5e-7
@@ -60,7 +60,6 @@ g_min = 1.5
 g_max = 4.5
 pwr_min = -35.0
 pwr_max = -11.0
-nu_cut = 9702.0
 fit_normalized_ratio = true
 # Safeguard floor & relative weight for per-pwoer hybrid sigma
 sigma_min_floor = 1.5e-7
@@ -89,8 +88,9 @@ sweep_cuts = [1.698e9, 4.80e10]     # [V/(m*s)]
 power_cuts = [-55.0, -25.0]         # [dBm]
 
 # =========================================
-# 7. RESONATOR SPECS & TAU-S CUTOFFS (Hz)
+# 7. RESONATOR SPECS & TAU-S CUTOFFS (V*Hz)
 # =========================================
+# --- Al-Al2O3 ---
 [resonators.Al-Al2O3.6637_MHz]
 f0_GHz = 6.637
 LS_um = 10.0
@@ -111,6 +111,7 @@ f0_GHz = 8.037
 LS_um = 2.0
 nu_cut_hz = {"3V" = 9702.0, "5V" = 9702.0, "10V" = 9702.0 }
 
+# --- Al-Sapp ---
 [resonators.Al-Sapp.6427_MHz]
 f0_GHz = 6.427
 LS_um = 10.0
@@ -118,7 +119,7 @@ LW_um = 5.0
 hfss_prefix = "LS10LW5_"
 hfss_length_m = 0.01484
 hfss_edc_energy_2d = 4.4838e-11
-nu_cut_hz = {"3V" = 9702.0, "5V" = 9702.0, "10V" = 9702.0 }
+sweep_cut_VHz = 2800.0
 
 [resonators.Al-Sapp.6789_MHz]
 f0_GHz = 6.789
@@ -127,7 +128,7 @@ LW_um = 5.0
 hfss_prefix = "LS5LW5_"
 hfss_length_m = 0.0135
 hfss_edc_energy_2d = 5.8015e-11
-nu_cut_hz = {"3V" = 14834.3, "5V" = 9702.2, "10V" = 4070.9 }
+sweep_cut_VHz = 1650.0
 
 [resonators.Al-Sapp.7308_MHz]
 f0_GHz = 7.308
@@ -139,6 +140,7 @@ f0_GHz = 7.835
 LS_um = 2.0
 nu_cut_hz = {"3V" = 9702.0, "5V" = 9702.0, "10V" = 9702.0 }
 
+# --- Ta-Nb-Sapp ---
 [resonators.Ta-Nb-Sapp.6550_MHz]
 f0_GHz = 6.550
 LS_um = 10.0
@@ -159,6 +161,7 @@ f0_GHz = 8.037
 LS_um = 2.0
 nu_cut_hz = {"3V" = 9702.0, "5V" = 9702.0, "10V" = 9702.0 }
 
+# --- Ta-Sapp ---
 [resonators.Ta-Sapp.6870_MHz]
 f0_GHz = 6.870
 LS_um = 10.0

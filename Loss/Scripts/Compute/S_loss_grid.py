@@ -19,27 +19,22 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 from project_config import get_fitted_stage_params, get_paths, snapshot_config
 
 cfg = get_paths()
-
+IS_JOINT = cfg["is_joint"]
 DATA_DIR = cfg["data_dir"]
 FIT_DIR = cfg["fit_dir"]
+COMP_DIR = cfg["comp_dir"]
+SNAP_DIR = DATA_DIR
+
 INPUT_FILE = cfg["processed_csv"]
 OUTPUT_FILE = cfg["s_grid"]
-V_BIAS = float(cfg["V_bias"])
 
 # Specific S-TLS Parameters
 s_cfg = cfg["s_tls"]
-
-PWR_MIN = s_cfg["pwr_min"]
-PWR_MAX = s_cfg["pwr_max"]
-
-P_MIN = s_cfg["p_min"]
-P_MAX = s_cfg["p_max"]
-G_MIN = s_cfg["g_min"]
-G_MAX = s_cfg["g_max"]
+P_MIN, P_MAX = s_cfg["p_min"], s_cfg["p_max"]
+G_MIN, G_MAX = s_cfg["g_min"], s_cfg["g_max"]
 
 # Specific solver config
 slv_cfg = cfg["solver"]
-
 N_SPATIAL = slv_cfg["n_spatial"]
 N_GRID = slv_cfg["n_grid"]
 NN = slv_cfg["nn_cutoff"]
@@ -47,11 +42,6 @@ N_QUAD = slv_cfg["n_quad"]
 
 # Get TAN_S0_PARAMS from the toml
 s0_fit = get_fitted_stage_params("tan_s0_results")
-A_VAL = 10.0 ** float(s0_fit["log10_A_param"])
-B_VAL = float(s0_fit["B_param"])
-C_VAL = float(s0_fit["C_param"])
-D_VAL = 10.0 ** float(s0_fit["log10_D_param"])
-
 SPATIAL_FIELD = cfg["spatial_npz"]
 SPATIAL_MODE = cfg["spatial_mode"]
 
@@ -287,43 +277,69 @@ def compute_unit_loss_curve(
 # =====================================
 # 4. LOAD S-TLS DATA & TAN_S0 ENVELOPE
 # =====================================
+def get_tan_s0_abcd(s0_fit, volt_str=None):
+    """Fetches per-voltage (A, B, C, D) in joint mode, or standard keys in single mode."""
+    suffix = f"_{volt_str}" if (volt_str and f"log10_A_param_{volt_str}" in s0_fit) else ""
+    return (
+        10.0 ** float(s0_fit[f"log10_A_param{suffix}"]),
+        float(s0_fit[f"B_param{suffix}"]),
+        float(s0_fit[f"C_param{suffix}"]),
+        10.0 ** float(s0_fit[f"log10_D_param{suffix}"]),
+    )
+
+
 def calc_tan_s0(Eb_array, A, B, C, D):
     u0 = D / Eb_array
     u1 = u0 * np.exp(2.0 * C)
-    integral_val = 0.5 * (exp1(u0) - exp1(u1))
+    return A * np.exp(B * 0.5 * (exp1(u0) - exp1(u1)))
 
-    return A * np.exp(B * integral_val)
 
 def load_loss_data(filepath):
     df = pd.read_csv(filepath)
+    df.columns = df.columns.str.strip()
 
-    pwr_data = df["power"].values
-    n_data = df["n_ph"].values
-    loss_data = df["y_S"].values
-    dE_dt = df["dE_dt"].values
-    nu = df["bias_frequency"]
-    E_ac = E_vac * np.sqrt(n_data)
+    pwr_data = df["power"].values.astype(np.float64)
+    n_data = df["n_ph"].values.astype(np.float64)
+    loss_data = df["y_S"].values.astype(np.float64)
+    dE_dt = df["dE_dt"].values.astype(np.float64)
+    nu = df["bias_frequency"].values.astype(np.float64)
+    volt = (
+        df["voltage"].astype(str).values
+        if "voltage" in df.columns
+        else np.full(len(df), cfg["volt_tag"], dtype=object)
+    )
+    v_bias = (
+        df["V_bias"].values.astype(np.float64)
+        if "V_bias" in df.columns
+        else np.full(len(df), float(cfg["V_bias"]), dtype=np.float64)
+    )
 
-    # Precompute across all high-power S-TLS points (power >= -33 dBm, dE_dt > 1.698e9)
+    # Keep all valid positive-sweep points; apply power/nu masks dynamically in S_fit.py
     valid_mask = (
         np.isfinite(n_data)
         & np.isfinite(loss_data)
-        & (pwr_data >= PWR_MIN)
-        & (pwr_data <= PWR_MAX)
+        & np.isfinite(dE_dt)
+        & (n_data > 0)
+        & (dE_dt > 0)
     )
 
-    eb_active = dE_dt[valid_mask]
-    tan_s0_active = calc_tan_s0(eb_active, A_VAL, B_VAL, C_VAL, D_VAL)
+    pwr_v = pwr_data[valid_mask]
+    eb_v = dE_dt[valid_mask]
+    loss_v = loss_data[valid_mask]
+    n_v = n_data[valid_mask]
+    nu_v = nu[valid_mask]
+    volt_v = volt[valid_mask].astype(str)
+    vbias_v = v_bias[valid_mask]
+    eac_v = E_vac * np.sqrt(n_v)
 
-    return (
-        pwr_data[valid_mask],
-        eb_active,
-        loss_data[valid_mask],
-        E_ac[valid_mask],
-        n_data[valid_mask],
-        nu[valid_mask],
-        tan_s0_active
-    )
+    # Evaluate tan_S0 per voltage so 3V and 5V each use their own unsaturated envelope
+    tan_s0_v = np.zeros_like(eb_v)
+    for v_tag in np.unique(volt_v):
+        m = (volt_v == v_tag)
+        A, B, C, D = get_tan_s0_abcd(s0_fit, v_tag)
+        tan_s0_v[m] = calc_tan_s0(eb_v[m], A, B, C, D)
+
+    return pwr_v, eb_v, loss_v, eac_v, n_v, nu_v, tan_s0_v, volt_v, vbias_v
 
 
 (
@@ -333,7 +349,9 @@ def load_loss_data(filepath):
     GLOBAL_E_AC,
     GLOBAL_NPH,
     GLOBAL_NU,
-    GLOBAL_TAN_S0
+    GLOBAL_TAN_S0,
+    GLOBAL_VOLT,
+    GLOBAL_VBIAS,
 ) = load_loss_data(INPUT_FILE)
 
 def compute_grid_point(task):
@@ -359,7 +377,7 @@ if __name__ == "__main__":
             pool.wait()
             sys.exit(0)
         # Snapshot exact startup configs before any long run starts
-        snapshot_config(DATA_DIR, tag="S_grid")
+        snapshot_config(SNAP_DIR, tag="S_grid")
 
         print(f"--- STARTING S-TLS LOSS GRID BUILDER ({SPATIAL_MODE}) ---", flush=True)
         print(
@@ -416,6 +434,8 @@ if __name__ == "__main__":
             E_ac=GLOBAL_E_AC,
             n_ph=GLOBAL_NPH, # type: ignore
             nu=GLOBAL_NU,
+            voltage=GLOBAL_VOLT,
+            V_bias=GLOBAL_VBIAS,
             spatial_mode=SPATIAL_MODE
         )
         os.replace(tmp_path, out_path)

@@ -12,37 +12,27 @@ from scipy.special import exp1
 # =====================================
 # 1. DIRECTORY & CONFIGURATION
 # =====================================
-# Inject the root 'Scripts' directory into Python's path and import the config
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from project_config import get_paths
+from project_config import get_fitted_stage_params, get_paths, snapshot_config
 
-# Fetch paths for the currently active route
 cfg = get_paths()
-
-DATA_DIR = cfg["data_dir"]
+IS_JOINT = cfg["is_joint"]
+TARGET_VOLTAGES = cfg["voltages"]
 COMP_DIR = cfg["comp_dir"]
-FIT_DIR = cfg["fit_dir"]
-
 INPUT_FILE = cfg["processed_csv"]
-GRID_FILE = cfg["tau_grid"]
 OUTPUT_FILE = cfg["final_csv"]
 
-# Spatial Integration Mode:
-#   "burin_log_pdf"  -> Step 3 (Analytical): P(r) ~ r^{-3} => flat weight in u = ln(r)
-#   "hfss_histogram" -> Step 3 (Empirical) : All 83 active HFSS bins (|E_k| / E_mean, W_k)
-#   "burin_ac_only"  -> Step 2 (Analytical): P(r) ~ r^{-3}, Spatial AC (r_ac = r), Uniform DC
-#   "hfss_ac_only"        -> Step 2 (Empirical)   : Spatial AC (r_ac = r), Uniform DC (r_dc = 1, /sqrt(3))
-#   "uniform"        -> Step 1 (Uniform)   : Uniform AC/DC (r_ac = 1, r_dc = 1)
 SPATIAL_MODE = cfg["spatial_mode"]
 SPATIAL_FILE = cfg["spatial_npz"]
 N_SPATIAL = cfg["solver"]["n_spatial"]
-N_GRID = cfg["solver"]["n_grid"]
 
-# Tan_S0 params
-BEST_TAN_S0_CSV = FIT_DIR / "Best_Parameters_tan_S0.csv" 
-# Fallback MAP parameters from tan_s0 fit if the CSV is missing
-# DEFAULT_TAN_S0_PARAMS = (4.9283e-8, 1.0556, 5.5915, 1.1094e7)
-DEFAULT_TAN_S0_PARAMS = (10.0**(-8.3815), 1.3516, 6.0752, 10.0**(6.2561))
+# Load fitted S-TLS and tan_S0 parameters from fitted_params.toml
+S0_FIT = get_fitted_stage_params("tan_s0_results")
+S_FIT = get_fitted_stage_params("s_tls_results")
+
+# Adjust key names here if your S_fit analysis script uses different TOML keys
+P_BEST = float(S_FIT["p_s_D"])
+K1_BEST = 10.0 ** (float(S_FIT["log10_GS_MHz"]) - 3.0)  # MHz -> GHz
 
 # =====================================
 # 2. CONSTANTS & QUADRATURE ARRAYS
@@ -105,10 +95,6 @@ elif SPATIAL_MODE == "uniform":
     R_MIN = 1.0
 else:
     raise ValueError(f"Unknown SPATIAL_MODE: {SPATIAL_MODE}")
-
-# MCMC Parameters   
-P_BEST = 158.4616            # D
-K1_BEST = 10.0**(0.2816)         # GHz
 
 # =====================================
 # 3. CRACK-NICOLSON & HYBRID LOSS ENGINE
@@ -279,102 +265,101 @@ def compute_unit_loss_curve(
     return total_loss
 
 # =====================================
-# 4. LOAD S-TLS DATA & TAN_S0 ENVELOPE
+# 4. TAN_S0 ENVELOPE & EXECUTION
 # =====================================
-def get_tan_s0_params(chain_filepath):
-    if chain_filepath.exists():
-        df_map = pd.read_csv(chain_filepath)
-        df_map.set_index("Parameter", inplace=True)
+def get_tan_s0_abcd(s0_fit, volt_str=None):
+    suffix = f"_{volt_str}" if (volt_str and f"log10_A_param_{volt_str}" in s0_fit) else ""
+    return (
+        10.0 ** float(s0_fit[f"log10_A_param{suffix}"]),
+        float(s0_fit[f"B_param{suffix}"]),
+        float(s0_fit[f"C_param{suffix}"]),
+        10.0 ** float(s0_fit[f"log10_D_param{suffix}"]),
+    )
 
-        MAP_log_A = df_map.loc["logA", "MAP (Best Fit)"]
-        MAP_B = df_map.loc["B", "MAP (Best Fit)"]
-        MAP_C = df_map.loc["C", "MAP (Best Fit)"]
-        MAP_log_D = df_map.loc["logD", "MAP (Best Fit)"]
 
-        MAP_A = 10.0 ** MAP_log_A
-        MAP_D = 10.0 ** MAP_log_D
-        
-        return MAP_A, MAP_B, MAP_C, MAP_D
-    return DEFAULT_TAN_S0_PARAMS
+def get_a_scale(s_fit, volt_str=None):
+    if volt_str and f"A_val_{volt_str}" in s_fit:
+        return float(s_fit[f"A_val_{volt_str}"])
+    return float(s_fit.get("A_val", 1.0))
+
 
 def calc_tan_s0(Eb_array, A, B, C, D):
     u0 = D / Eb_array
     u1 = u0 * np.exp(2.0 * C)
-    integral_val = 0.5 * (exp1(u0) - exp1(u1))
+    return A * np.exp(B * 0.5 * (exp1(u0) - exp1(u1)))
 
-    return A * np.exp(B * integral_val)
-
-# =====================================
-# 5. LOAD EXPERIMENTAL DATA & MPI WORKER
-# =====================================
-def load_loss_data(filepath, chain_filepath):
-    df = pd.read_csv(filepath)
-    n_data = df["n_ph"].values
-    exp_data = df["y_exp"].values
-    tau_data = df["y_tau"].values
-    nu = df["bias_frequency"].values
-    power = df["power"].values
-
-    # Unprojected DC sweep rate
-    dE_dt = 2.0 * V_BIAS * nu * E_mean
-    E_ac = E_vac * np.sqrt(n_data)
-
-    valid_mask = np.isfinite(n_data) & np.isfinite(exp_data) & np.isfinite(tau_data)
-
-    eb_valid = dE_dt[valid_mask]
-    A_s0, B_s0, C_s0, D_s0 = get_tan_s0_params(chain_filepath)
-    tan_s0_valid = calc_tan_s0(eb_valid, A_s0, B_s0, C_s0, D_s0)
-
-    return (
-        power[valid_mask],
-        eb_valid,
-        exp_data[valid_mask],
-        tau_data[valid_mask],
-        E_ac[valid_mask],
-        n_data[valid_mask],
-        nu[valid_mask],
-        tan_s0_valid,
-        np.array([A_s0, B_s0, C_s0, D_s0], dtype=np.float64)
-    )
-
-
-(
-    GLOBAL_DRIVE,
-    GLOBAL_EB,
-    GLOBAL_EXP,
-    GLOBAL_TAU,
-    GLOBAL_E_AC,
-    GLOBAL_NPH,
-    GLOBAL_NU,
-    GLOBAL_TAN_S0,
-    TAN_S0_PARAMS
-    ) = load_loss_data(INPUT_FILE, BEST_TAN_S0_CSV)
 
 if __name__ == "__main__":
     start_time = time.time()
+    snapshot_config(COMP_DIR, tag="S_compute")
 
-    unit_loss = compute_unit_loss_curve(
-        P_BEST, K1_BEST, GLOBAL_EB, GLOBAL_E_AC,
-        U_W, Y_W, Y_N, SIN_U, COS_U, SIN2_U,
-        NN, SQRT_NN, RABI_COEFF, V_COEFF,
-        R_AC_NODES, R_DC_NODES, W_R_NODES
+    df = pd.read_csv(INPUT_FILE)
+    df.columns = df.columns.str.strip()
+
+    n_data = df["n_ph"].values.astype(np.float64)
+    exp_data = df["y_exp"].values.astype(np.float64)
+    tau_data = df["y_tau"].values.astype(np.float64)
+    eb_data = df["dE_dt"].values.astype(np.float64)
+    nu_data = df["bias_frequency"].values.astype(np.float64)
+    pwr_data = df["power"].values.astype(np.float64)
+    volt_data = (
+        df["voltage"].astype(str).values
+        if "voltage" in df.columns
+        else np.full(len(df), TARGET_VOLTAGES[0], dtype=str)
+    )
+    vbias_data = (
+        df["V_bias"].values.astype(np.float64)
+        if "V_bias" in df.columns
+        else np.full(len(df), float(cfg["V_bias"]), dtype=np.float64)
     )
 
-    S_loss = GLOBAL_TAN_S0 * unit_loss
+    valid_mask = np.isfinite(n_data) & np.isfinite(exp_data) & np.isfinite(tau_data) & (n_data > 0) # type: ignore
 
+    n_v = n_data[valid_mask]
+    exp_v = exp_data[valid_mask]
+    tau_v = tau_data[valid_mask]
+    eb_v = eb_data[valid_mask]
+    nu_v = nu_data[valid_mask]
+    pwr_v = pwr_data[valid_mask]
+    volt_v = volt_data[valid_mask]
+    vbias_v = vbias_data[valid_mask]
+    eac_v = E_vac * np.sqrt(n_v)
+
+    unit_loss = compute_unit_loss_curve(
+        P_BEST, K1_BEST, eb_v, eac_v,
+        U_W, Y_W, Y_N, SIN_U, COS_U, SIN2_U,
+        NN, SQRT_NN, RABI_COEFF, V_COEFF,
+        R_AC_NODES, R_DC_NODES, W_R_NODES,
+    )
+
+    tan_s0_v = np.zeros_like(eb_v)
+    a_scale_v = np.ones_like(eb_v)
+    for v_tag in np.unique(volt_v): # type: ignore
+        m = (volt_v == v_tag)
+        A, B, C, D = get_tan_s0_abcd(S0_FIT, v_tag)
+        tan_s0_v[m] = calc_tan_s0(eb_v[m], A, B, C, D)
+        a_scale_v[m] = get_a_scale(S_FIT, v_tag)
+
+    s_loss = a_scale_v * tan_s0_v * unit_loss
 
     df_out = pd.DataFrame({
-        "power": GLOBAL_DRIVE,
-        "bias_frequency": GLOBAL_NU,
-        "n_ph": GLOBAL_NPH,
-        "dE_dt": GLOBAL_EB,
-        "y_exp": GLOBAL_EXP,
-        "y_tau": GLOBAL_TAU,
-        "y_S": S_loss
+        "power": pwr_v,
+        "bias_frequency": nu_v,
+        "n_ph": n_v,
+        "dE_dt": eb_v,
+        "y_exp": exp_v,
+        "y_tau": tau_v,
+        "y_S": s_loss,
+        "V_bias": vbias_v,
+        "voltage": volt_v,
     })
 
-    elapsed = time.time() - start_time
-
     df_out.to_csv(OUTPUT_FILE, index=False)
-    print(f"--- COMPUTATION COMPLETE IN {elapsed:.2f} SECONDS!", flush=True)
-    print(f"--- CURVES SAVED TO {OUTPUT_FILE} ---", flush=True)
+    if IS_JOINT:
+        for v_tag in TARGET_VOLTAGES:
+            df_out[df_out["voltage"] == v_tag].to_csv(
+                COMP_DIR / f"final_results_{v_tag}.csv", index=False
+            )
+
+    print(f"--- S COMPUTATION COMPLETE IN {time.time() - start_time:.2f} s ---", flush=True)
+    print(f"--- CURVES SAVED TO {OUTPUT_FILE} (N={len(df_out)}) ---", flush=True)

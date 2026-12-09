@@ -50,43 +50,17 @@ log10_G1_MHz = -0.6385
 log10_tan0 = -5.0644
 log10_tan_bg = -5.5185
 
-[tau_results.Al_Sapp.6789_MHz.Joint_3V_5V]
-
-# =============================================
-# 2. FITTED INTRINSIC S-LOSS (tan_s0) PARAMS
-# =============================================
-
-[tan_s0_results.Al-Sapp.6789_MHz.5V]
-log10_A_param = -8.3664
-B_param = 1.3480
-C_param = 6.0708
-log10_D_param = 6.2640
-
-# =============================================
-# 3. FITTED S-TLS SATURATION POSTERIOR MEDIANS
-# =============================================
-
-[s_tls_results.Al_Sapp.6789_MHz.5V]
-p_s_D = 145.0000
-log_10_GS_MHz = 3.2500
-A_val = 1.0000
-
-[s_tls_results.Al-Sapp.6789_MHz.5V]
-p_s_D = 542.1639
-log_10_GS_MHz = 3.3205
-A_val = 0.9911
+[tau_results.Al-Sapp.6789_MHz.Joint_3V_5V]
+p_tau_D = 25.0238
+log10_G1_MHz = -0.1320
+log10_tan0 = -5.0650
+log10_tan_bg = -5.5231
 
 [tau_results.Al-Sapp.6427_MHz.5V]
 p_tau_D = 49.7376
 log10_G1_MHz = 0.3373
 log10_tan0 = -5.1382
 log10_tan_bg = -5.1524
-
-[tau_results.Al-Sapp.6789_MHz.Joint_3V_5V]
-p_tau_D = 25.0238
-log10_G1_MHz = -0.1320
-log10_tan0 = -5.0650
-log10_tan_bg = -5.5231
 
 [tau_results.Al-Sapp.6427_MHz.3V]
 p_tau_D = 53.6118
@@ -99,3 +73,43 @@ p_tau_D = 49.1619
 log10_G1_MHz = 0.8616
 log10_tan0 = -5.1591
 log10_tan_bg = -5.1546
+
+# =============================================
+# 2. FITTED INTRINSIC S-LOSS (tan_s0) PARAMS
+# =============================================
+
+[tan_s0_results.Al-Sapp.6789_MHz.5V]
+log10_A_param = -8.3720
+B_param = 1.3488
+C_param = 6.0702
+log10_D_param = 6.2624
+
+# =============================================
+# 3. FITTED S-TLS SATURATION POSTERIOR MEDIANS
+# =============================================
+
+[s_tls_results.Al-Sapp.6789_MHz.3V]
+p_s_D = 299.1976
+log_10_GS_MHz = 1.5254
+A_val = 0.8279
+
+[s_tls_results.Al-Sapp.6789_MHz.5V]
+p_s_D = 542.1729
+log_10_GS_MHz = 3.3208
+A_val = 0.9877
+
+[tan_s0_results.Al-Sapp.6789_MHz.3V]
+log10_A_param = -8.4882
+B_param = 1.3516
+C_param = 5.8538
+log10_D_param = 6.3367
+
+[tan_s0_results.Al-Sapp.6789_MHz.Joint_3V_5V]
+log10_A_param_3V = -7.8318
+B_param_3V = 1.1109
+C_param_3V = 5.8402
+log10_D_param_3V = 6.5249
+log10_A_param_5V = -7.4347
+B_param_5V = 1.0133
+C_param_5V = 6.0958
+log10_D_param_5V = 6.5356

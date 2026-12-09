@@ -109,17 +109,19 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
     is_joint, voltages, volt_tag, v_bias = parse_voltage_spec(volt)
 
     # 1. Base Paths
-    # 1. Base Paths
     res_data_dir = ROOT_DIR / "Data" / mat / res # type: ignore
-    data_dir = res_data_dir if is_joint else (res_data_dir / volt_tag)
 
     if is_joint:
         combo_dir = "_".join(voltages)  # e.g., "3V_5V"
+        data_dir = res_data_dir / "Joint" / combo_dir
         out_base = ROOT_DIR / "Outputs" / mat / res / "Joint" / combo_dir # type: ignore
         log_base = ROOT_DIR / "Logs" / mat / res / "Joint" / combo_dir # type: ignore
+        data_dir.mkdir(parents=True, exist_ok=True)
     else:
+        data_dir = res_data_dir / volt_tag
         out_base = ROOT_DIR / "Outputs" / mat / res / volt_tag # type: ignore
         log_base = ROOT_DIR / "Logs" / mat / res / volt_tag # type: ignore
+
     # 2. Output Paths (Compute & Fit)
     comp_dir = out_base / "Compute"
     fit_dir = out_base / "Fit"
@@ -174,7 +176,8 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
         "spatial_npz": res_data_dir / "hfss_spatial_data.npz",
         "tau_grid": None if is_joint else (data_dir / f"loss_grid_tau_{spatial}.npz"),
         "tau_grids": {v: res_data_dir / v / f"loss_grid_tau_{spatial}.npz" for v in voltages},
-        "s_grid": None if is_joint else (data_dir / f"loss_grid_S_{spatial}.npz"),
+        "s_grid": data_dir / f"loss_grid_S_{spatial}.npz",
+        "s_grids": {v: res_data_dir / v / f"loss_grid_S_{spatial}.npz" for v in voltages},
 
         # Computed Outputs & Chains
         "comp_dir": comp_dir,
