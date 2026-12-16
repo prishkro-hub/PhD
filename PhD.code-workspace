@@ -11,11 +11,51 @@
         {
             "name": "Frequency Shift",
             "path": "Shift"
+        },
+        {
+            "path": "Manuscripts"
+        },
+        {
+            "path": "PhD_Vault"
         }
     ],
-    // "settings": {
-    //     "terminal.integrated.cwd": "${workspaceFolder}"
-    // },
+    "settings": {
+        "latex-workshop.view.pdf.viewer": "tab",
+        "latex-workshop.latex.autoBuild.run": "onSave",
+        "latex-workshop.latex.autoBuild.cleanAndRetry.enabled": true,
+        "latex-workshop.latex.search.rootFiles.exclude": [
+            "**/Beaurocracy/**",
+            "**/Proposal_PhD_YM/**"
+        ],
+        "latex-workshop.view.pdf.internal.synctex.keybinding": "ctrl-click",
+        "latex-workshop.intellisense.citation.label": "bibtex key",
+        "latex-workshop.latex.clean.fileTypes": [
+            "*.aux",
+            "*.bbl",
+            "*.blg",
+            "*.fdb_latexmk",
+            "*.fls",
+            "*.log",
+            "*.nav",
+            "*.out",
+            "*.snm",
+            "*.toc"
+        ],
+        "[latex]": {
+            "editor.wordWrap": "on"
+        },
+        "files.exclude": {
+            "**/*.aux": true,
+            "**/*.bbl": true,
+            "**/*.blg": true,
+            "**/*.fdb_latexmk": true,
+            "**/*.fls": true,
+            "**/*.log": true,
+            "**/*.out": true,
+            "**/*.synctex.gz": true,
+            "**/*.toc": true
+        }
+    },
     "tasks": {
     "version": "2.0.0",
     "tasks": [
