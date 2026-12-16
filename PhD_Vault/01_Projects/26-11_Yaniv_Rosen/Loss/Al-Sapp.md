@@ -15,8 +15,8 @@ material: '"Al-Sapp"'
 - [x] Clean dataset #step/ingest ✅ 2026-12-02
 - [x] Approximate tau-S cut-off frequency #step/cutoff ✅ 2026-12-02
 - [/] Build tau-TLS loss grid #step/grid/tau
-- [ ] Run 4D tau-TLS fit (p, Gamma, tan_0, tan_bg) #step/fit/tau
-- [ ] Compute tau and S losses #step/compute/tau
+- [x] Run 4D tau-TLS fit (p, Gamma, tan_0, tan_bg) #step/fit/tau ✅ 2026-12-08
+- [x] Compute tau and S losses #step/compute/tau ✅ 2026-12-09
 - [ ] Run tan(S_0) fit #step/fit/s0
 - [ ] Build wider S-TLS grid #step/grid/s
 - [ ] Run S-TLS fit #step/fit/s
@@ -26,9 +26,9 @@ material: '"Al-Sapp"'
 - [x] Clean dataset #step/ingest ✅ 2026-12-02
 - [x] Approximate tau-S cut-off frequency #step/cutoff ✅ 2026-12-02
 - [x] Build tau-TLS loss grid #step/grid/tau ✅ 2026-12-03
-- [x] Run 4D tau-TLS fit (p, Gamma, tan_0, tan_bg) #step/fit/tau ✅ 2026-12-03
-- [x] Compute tau and S losses #step/compute/tau ✅ 2026-12-03
-- [x] Run tan(S_0) fit #step/fit/s0 ✅ 2026-12-03
+- [x] Run 4D tau-TLS fit (p, Gamma, tan_0, tan_bg) #step/fit/tau ✅ 2026-12-08
+- [x] Compute tau and S losses #step/compute/tau ✅ 2026-12-08
+- [ ] Run tan(S_0) fit #step/fit/s0
 - [ ] Build wider S-TLS grid #step/grid/s
 - [ ] Run S-TLS fit #step/fit/s
 - [ ] Compute total loss and fit RMSE #step/validate
@@ -49,10 +49,10 @@ material: '"Al-Sapp"'
 ## Resonator 2 (6427 MHz)
 - [x] Build field histogram #step/field ✅ 2026-12-07
 ### Voltage 1 (3V)
-- [ ] Clean dataset #step/ingest
-- [ ] Approximate tau-S cut-off frequency #step/cutoff
-- [ ] Build tau-TLS loss grid #step/grid/tau
-- [ ] Run 4D tau-TLS fit (p, Gamma, tan_0, tan_bg) #step/fit/tau
+- [x] Clean dataset #step/ingest ✅ 2026-12-08
+- [x] Approximate tau-S cut-off frequency #step/cutoff ✅ 2026-12-08
+- [x] Build tau-TLS loss grid #step/grid/tau ✅ 2026-12-09
+- [x] Run 4D tau-TLS fit (p, Gamma, tan_0, tan_bg) #step/fit/tau ✅ 2026-12-09
 - [ ] Compute tau and S losses #step/compute/tau
 - [ ] Run tan(S_0) fit #step/fit/s0
 - [ ] Build wider S-TLS grid #step/grid/s
@@ -62,8 +62,8 @@ material: '"Al-Sapp"'
 ### Voltage 2 (5V)
 - [x] Clean dataset #step/ingest ✅ 2026-12-07
 - [x] Approximate tau-S cut-off frequency #step/cutoff ✅ 2026-12-07
-- [ ] Build tau-TLS loss grid #step/grid/tau
-- [ ] Run 4D tau-TLS fit (p, Gamma, tan_0, tan_bg) #step/fit/tau
+- [/] Build tau-TLS loss grid #step/grid/tau
+- [x] Run 4D tau-TLS fit (p, Gamma, tan_0, tan_bg) #step/fit/tau ✅ 2026-12-09
 - [ ] Compute tau and S losses #step/compute/tau
 - [ ] Run tan(S_0) fit #step/fit/s0
 - [ ] Build wider S-TLS grid #step/grid/s

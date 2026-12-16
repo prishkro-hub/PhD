@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "01_Projects/26-11_Yaniv_Rosen/Loss/Loss_Tangent_Overview.md",
+                "file": "01_Projects/26-11_Yaniv_Rosen/Loss/Al-Sapp.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Loss_Tangent_Overview"
+              "title": "Al-Sapp"
             }
           }
         ]
@@ -190,8 +190,8 @@
   },
   "active": "4339b64af308d90f",
   "lastOpenFiles": [
-    "00_Dashboard/Home.md",
     "01_Projects/26-11_Yaniv_Rosen/Loss/Loss_Tangent_Overview.md",
+    "00_Dashboard/Home.md",
     "99_Templates/Zotero_Template.md",
     "99_Templates/Template_Literature_Note.md",
     "99_Templates/Template_Home_Dashboard.md",

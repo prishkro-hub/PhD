@@ -37,3 +37,21 @@ Thumbs.db
 Vault/.Obsidian/workspace.json
 Vault/.Obsidian/workspace-mobile.json
 Vault/.Obsidian/cache/
+
+# Track LaTex source and bibliography
+!Manuscripts/**/*.tex
+!Manuscripts/**/*.bib
+!Manuscripts/**/*.cls
+!Manuscripts/**/*.sty
+
+# Ignore LaTex compiler junk
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.nav
+*.out
+*.snm
+*.synctex.gz
+*.toc
