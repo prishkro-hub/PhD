@@ -50,10 +50,11 @@
             "**/*.blg": true,
             "**/*.fdb_latexmk": true,
             "**/*.fls": true,
-            "**/*.log": true,
             "**/*.out": true,
             "**/*.synctex.gz": true,
-            "**/*.toc": true
+            "**/*.toc": true,
+            "**/Beaurocracy/*.log": true,
+            "**/Manuscripts/*.log": true
         }
     },
     "tasks": {
