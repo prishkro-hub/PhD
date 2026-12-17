@@ -192,7 +192,7 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
         "s_backend": fit_dir / f"S_fit_{spatial}.h5",
         "s_chain": fit_dir / f"S_fit_{spatial}.csv",
 
-        "comparison_dir": ROOT_DIR / "Outputs" / mat / res / "Comparisons",
+        "comparison_dir": ROOT_DIR / "Outputs" / mat / res / "Comparisons", # type: ignore
     }
 
 FITTED_PARAMS_PATH = SCRIPTS_DIR / "fitted_params.toml"

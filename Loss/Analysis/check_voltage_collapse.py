@@ -18,7 +18,7 @@ DATASETS = {
 
 # Sweep-rate ceiling (V_bias * nu, in V*Hz) to isolate the tau-TLS branch
 # (e.g., 5 V * 9702 Hz ≈ 4.85e4 V*Hz; lower this if S-TLS still leaks in)
-SWEEP_CUTOFF_VHZ = 4.5e4
+SWEEP_CUTOFF_VHZ = 1600.0
 
 # Photon-number ceiling for Panel 2 (checks S-TLS turn-on at unsaturated AC power)
 LOW_NPH_MAX = 10.0

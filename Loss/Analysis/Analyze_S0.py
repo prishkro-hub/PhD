@@ -303,7 +303,7 @@ def analyze_tan_s0_fit(chain_file, plot_prefix, title_tag):
         plt.close()
 
     # 8. Plotting: 1D Posterior Histograms
-    fig_hist, axes_hist = plt.subplots(1, NDIM, figsize=(15, 5))
+    _fig_hist, axes_hist = plt.subplots(1, NDIM, figsize=(15, 5))
     weights_pct = np.full(len(flat_samples), 100.0 / len(flat_samples))
 
     for i in range(NDIM):

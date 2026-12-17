@@ -6,7 +6,6 @@ import numpy as np
 import numpy.polynomial.legendre as leg
 import pandas as pd
 from numba import njit, prange
-from schwimmbad import MPIPool
 from scipy.special import exp1
 
 # =====================================

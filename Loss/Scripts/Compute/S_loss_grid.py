@@ -319,8 +319,8 @@ def load_loss_data(filepath):
         np.isfinite(n_data)
         & np.isfinite(loss_data)
         & np.isfinite(dE_dt)
-        & (n_data > 0)
-        & (dE_dt > 0)
+        & (n_data > 0)  # type: ignore
+        & (dE_dt > 0) # type: ignore
     )
 
     pwr_v = pwr_data[valid_mask]
@@ -328,7 +328,7 @@ def load_loss_data(filepath):
     loss_v = loss_data[valid_mask]
     n_v = n_data[valid_mask]
     nu_v = nu[valid_mask]
-    volt_v = volt[valid_mask].astype(str)
+    volt_v = volt[valid_mask].astype(str) # type: ignore
     vbias_v = v_bias[valid_mask]
     eac_v = E_vac * np.sqrt(n_v)
 

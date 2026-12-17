@@ -15,49 +15,29 @@ if not SCRIPTS_DIR.exists():
     SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
-from project_config import get_fitted_stage_params, get_paths
+from project_config import get_paths
 
 cfg = get_paths()
 
+IS_JOINT = cfg["is_joint"]
+TARGET_VOLTAGES = cfg["voltages"]
 DATA_DIR = cfg["data_dir"]
 COMP_DIR = cfg["comp_dir"]
 FINAL_DIR = cfg["comparison_dir"]
-VOLT = f"{cfg['V_bias']:g}V"
+VOLT_TAG = cfg["volt_tag"]  # e.g., "5V" or "Joint_3V_5V"
 
-# # MCMC Parameters
-# tau_fit = get_fitted_stage_params("tau_results")
-# P_TAU_D = float(tau_fit["p_tau_D"])
-# G1_GHZ = 10.0 ** (float(tau_fit["log10_G1_MHz"]) - 3.0)
-# TAN0 = 10.0 ** float(tau_fit["log10_tan0"] + 6.0)
-
-# if "log10_tan_bg" in tau_fit:
-#     TAN_BG = 10.0 ** float(tau_fit["log10_tan_bg"])
-# else:
-#     bg_fit = get_fitted_stage_params("tan_tau0_results")
-#     TAN_BG = 10.0 ** float(bg_fit["log10_tan_bg"])
-
-PLOT_MODE = "data"  # Choose from: "data", "comp", "fit"
+PLOT_MODE = "comp"  # Choose from: "data", "comp", "fit"
 
 # --- High-Power Spike Filter Settings (Used in PLOT_MODE == "data") ---
 APPLY_FILTER = True
 SHOW_EXCISED_POINTS = True   # Marks dropped spikes with red 'x' on Raw_Plot.png
-CLEAN_CSV_OUT = DATA_DIR / "resonator_data_clean.csv"
+PLOT_DATA_VS_XI = True       # True: nu / n_ph; False: bias_frequency (Hz)
 
 ANCHOR_MIN_PWR = -35.0       # dBm
 ANCHOR_MAX_PWR = -27.0       # Powers <= -27 dBm form the clean upper ceiling
 EPS_PPM = 0.25               # VNA jitter tolerance (ppm)
 MIN_SLOPE_FRAC = 0.20        # Min fractional rise vs. anchor during steep S-TLS climb
 MAX_SLOPE_FRAC = 1.20        # Max fractional rise vs. anchor over any frequency step
-
-if PLOT_MODE == "data":
-    DATAFILE = cfg["raw_csv"]
-    PLOTFILE = DATA_DIR / "Plots" / "xi_Plot.png"
-elif PLOT_MODE == "comp":
-    DATAFILE = cfg["processed_csv"]
-    PLOTFILE = COMP_DIR / "Plots" / "Comp_Plot.png"
-else:
-    DATAFILE = cfg["final_csv"]
-    PLOTFILE = FINAL_DIR / f"{VOLT}_Plot.png"
 
 
 # =====================================
@@ -146,7 +126,7 @@ def filter_raw_dataframe(df):
     clean_lookup = pd.DataFrame(is_clean, index=piv.index, columns=piv.columns)
     mask = np.array(
         [clean_lookup.loc[p, nu] for p, nu in zip(df["drive_power"], df["bias_frequency"])],
-        dtype=bool
+        dtype=bool,
     )
     return df[mask].copy(), df[~mask].copy()
 
@@ -154,25 +134,26 @@ def filter_raw_dataframe(df):
 # =====================================
 # 3. RAW DATA PLOTTER & CLEAN EXPORTER
 # =====================================
-def plot_raw_data(input_file, save_path):
+def plot_raw_data(input_file, save_path, out_data_dir, title_tag=""):
     """Filters corrupted high-power points, exports clean CSV, and plots sweeps."""
     df = pd.read_csv(input_file)
     df.columns = df.columns.str.strip()
 
+    clean_csv_out = Path(out_data_dir) / "resonator_data_clean.csv"
+    excised_csv_out = Path(out_data_dir) / "resonator_data_excised.csv"
+
     if APPLY_FILTER:
         df_plot, df_dropped = filter_raw_dataframe(df)
-        df_plot.to_csv(CLEAN_CSV_OUT, index=False)
+        df_plot.to_csv(clean_csv_out, index=False)
+        df_dropped.sort_values(by=["drive_power", "bias_frequency"]).to_csv(excised_csv_out, index=False)
 
-        EXCISED_CSV_OUT = DATA_DIR / "resonator_data_excised.csv"
-        df_dropped.sort_values(by=["drive_power", "bias_frequency"]).to_csv(EXCISED_CSV_OUT, index=False)
-
-        n_total_Freqs = df["bias_frequency"].nunique()
+        n_total_freqs = df["bias_frequency"].nunique()
         in_window = (df_dropped["drive_power"] >= -35.0) & (df_dropped["drive_power"] <= -11.0)
         n_drop_window = int(in_window.sum())
         n_drop_high = int((~in_window).sum())
 
-        print(f"\nSaved cleaned dataset to: {CLEAN_CSV_OUT}")
-        print(f"Saved excised audit log to: {EXCISED_CSV_OUT}")
+        print(f"\n[{title_tag}] Saved cleaned dataset to: {clean_csv_out}")
+        print(f"[{title_tag}] Saved excised audit log to: {excised_csv_out}")
         print(
             f"Total Excised Points: {len(df_dropped)} "
             f"({n_drop_window} in [-35, -11] dBm fit window | {n_drop_high} at P > -11 dBm)"
@@ -180,12 +161,11 @@ def plot_raw_data(input_file, save_path):
 
         if not df_dropped.empty:
             print("\n=== EXCISED POINTS BY DRIVE POWER ===")
-            print(f"{'Power (dBm)':<13} | {'Window':<10} | {'Count':<8} | {'Excised (Freq [Hz] : Loss [ppm])'}")
+            print(f"{'Power (dBm)':<13} | {'Window':<13} | {'Count':<8} | {'Excised (Freq [Hz] : Loss [ppm])'}")
             print("-" * 88)
-
             for pwr, grp in df_dropped.sort_values("bias_frequency").groupby("drive_power"):
-                win_tag = "FIT [-35,-11]" if (-35.0 <= pwr <= -11.0) else "HIGH (>-11)" # type: ignore
-                cnt_str = f"{len(grp)}/{n_total_Freqs}"
+                win_tag = "FIT [-35,-11]" if (-35.0 <= pwr <= -11.0) else "HIGH (>-11)"  # type: ignore
+                cnt_str = f"{len(grp)}/{n_total_freqs}"
                 pts_str = ", ".join(
                     f"{row['bias_frequency']:.0f} Hz ({row['loss_tangent']*1e6:.2f} ppm)"
                     for _, row in grp.iterrows()
@@ -198,7 +178,6 @@ def plot_raw_data(input_file, save_path):
     df_sorted = df_plot.sort_values(by="bias_frequency")
     unique_powers = np.sort(df["drive_power"].unique())
 
-    # --- Colorbar Setup ---
     cmap = cm.plasma
     norm = mcolors.Normalize(vmin=unique_powers.min(), vmax=unique_powers.max())
     sm = cm.ScalarMappable(cmap=cmap, norm=norm)
@@ -210,47 +189,45 @@ def plot_raw_data(input_file, save_path):
         if 11 >= P >= -135:
             subset = df_sorted[df_sorted["drive_power"] == P]
             color = cmap(norm(P))
-
-            xi = subset["bias_frequency"] / subset["photon_number"]
-
-            ax.plot(
-                xi,
-                # subset["bias_frequency"],
-                subset["loss_tangent"] * 1e6,
-                color=color,
-                marker="o",
-                markersize=4,
-                linewidth=1.5
+            x_vals = (
+                subset["bias_frequency"] / subset["photon_number"]
+                if PLOT_DATA_VS_XI
+                else subset["bias_frequency"]
             )
+            ax.plot(x_vals, subset["loss_tangent"] * 1e6, color=color, marker="o", markersize=4, linewidth=1.5)
 
             if APPLY_FILTER and SHOW_EXCISED_POINTS and not df_dropped.empty:
                 drop_sub = df_dropped[df_dropped["drive_power"] == P]
                 if not drop_sub.empty:
+                    x_drop = (
+                        drop_sub["bias_frequency"] / drop_sub["photon_number"]
+                        if PLOT_DATA_VS_XI
+                        else drop_sub["bias_frequency"]
+                    )
                     ax.scatter(
-                        drop_sub["bias_frequency"],
+                        x_drop,
                         drop_sub["loss_tangent"] * 1e6,
                         color="crimson",
                         marker="x",
                         s=55,
                         linewidths=1.5,
-                        zorder=5
+                        zorder=5,
                     )
 
     if APPLY_FILTER and SHOW_EXCISED_POINTS and not df_dropped.empty:
         ax.scatter([], [], color="crimson", marker="x", s=55, label="Excised Spike/Plunge")
         ax.legend(loc="upper left", fontsize=14)
 
-    # Add tan_0 reference line
-    # ax.axhline(TAN0, color="k", linestyle="--")
-
-    # --- Formatting ---
     ax.set_xscale("log")
-    ax.set_xlabel(r"Bias Voltage Frequency $\nu$ (Hz)", fontsize=20)
+    ax.set_xlabel(
+        r"$\nu / n_{\mathrm{ph}}$ (Hz / photon)" if PLOT_DATA_VS_XI else r"Bias Voltage Frequency $\nu$ (Hz)",
+        fontsize=20,
+    )
     ax.set_ylabel(r"Raw $\tan\delta$ ($\times 10^6$)", fontsize=20)
-    ax.set_title("Raw TLS Loss Tangent vs Bias Frequency", fontsize=24, fontweight="bold")
+    suffix = f" [{title_tag}]" if title_tag else ""
+    ax.set_title(f"Raw TLS Loss Tangent{suffix}", fontsize=24, fontweight="bold")
     ax.tick_params(labelsize=16)
 
-    # --- Add Colorbar ---
     cbar = fig.colorbar(sm, ax=ax, aspect=30, pad=0.03)
     cbar.set_label("Drive Power (dBm)", fontsize=20)
     cbar.ax.tick_params(labelsize=16)
@@ -258,46 +235,27 @@ def plot_raw_data(input_file, save_path):
     plt.tight_layout()
     save_path.parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(save_path, dpi=300)
+    plt.close(fig)
     print(f"Raw data plot saved to: {save_path}")
-    # plt.show()
 
 
 # =====================================
 # 4. PROCESSED / COMPONENT PLOTTER
 # =====================================
-def plot_processed_data(input_file, save_path):
-    """Plots the separated tau-TLS and clamped S-TLS loss components."""
-    df = pd.read_csv(input_file)
-    df.columns = df.columns.str.strip()
-
-    df_sorted = df.sort_values(by="dE_dt")
-    unique_powers = np.sort(df_sorted["power"].unique())
-
-    cmap = cm.plasma
-    norm = mcolors.Normalize(vmin=unique_powers.min(), vmax=unique_powers.max())
-    sm = cm.ScalarMappable(cmap=cmap, norm=norm)
-    sm.set_array([])
-
-    fig, (ax1, ax2) = plt.subplots(1, 2, sharex=True, sharey=True, figsize=[16, 9])
-    fig.suptitle("Separated TLS Components vs Bias Sweep Rate", fontsize=24, fontweight="bold")
-    fig.supxlabel(r"$\dot{E}_{DC}$ ($V/(\mu m\cdot s)$)", fontsize=20)
-    fig.supylabel(r"$\tan\delta$ ($\times 10^6$)", fontsize=20)
-
-    ax1.set_xscale("log")
-    ax2.set_xscale("log")
-
-    for P in unique_powers:
+def _draw_comp_row(ax1, ax2, df_volt, cmap, norm, row_label=None):
+    """Plots a single voltage's tau-TLS and clamped S-TLS curves onto (ax1, ax2)."""
+    df_sorted = df_volt.sort_values(by="dE_dt")
+    for P in np.sort(df_sorted["power"].unique()):
         if 7 >= P > -110:
             subset = df_sorted[df_sorted["power"] == P]
             color = cmap(norm(P))
-
             ax1.plot(
                 subset["dE_dt"] * 1e-6,
                 subset["y_tau"] * 1e6,
                 color=color,
                 marker="s",
                 markersize=4,
-                linewidth=1.0
+                linewidth=1.0,
             )
             ax2.plot(
                 subset["dE_dt"] * 1e-6,
@@ -305,20 +263,35 @@ def plot_processed_data(input_file, save_path):
                 color=color,
                 marker="o",
                 markersize=4,
-                linewidth=1.0
+                linewidth=1.0,
             )
 
-    # ax1.axhline(TAN0, color="k", linestyle="--", label=r"$\tan(\delta_0^\tau)$")
-    # ax2.axhline(TAN0, color="k", linestyle="--", label=r"$\tan(\delta_0^\tau)$")
+    ax1.set_xscale("log")
+    ax2.set_xscale("log")
+    ax1.tick_params(labelsize=15)
+    ax2.tick_params(labelsize=15)
+    if row_label:
+        ax1.set_ylabel(f"{row_label}\n" + r"$\tan\delta$ ($\times 10^6$)", fontsize=18)
 
-    ax1.legend(loc="upper left")
-    ax2.legend(loc="upper left")
+
+def plot_processed_data(df, save_path, title_tag=""):
+    """Plots separated tau-TLS and clamped S-TLS components for a single voltage dataframe."""
+    unique_powers = np.sort(df["power"].unique())
+    cmap = cm.plasma
+    norm = mcolors.Normalize(vmin=unique_powers.min(), vmax=unique_powers.max())
+    sm = cm.ScalarMappable(cmap=cmap, norm=norm)
+    sm.set_array([])
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, sharex=True, sharey=True, figsize=[16, 9])
+    suffix = f" [{title_tag}]" if title_tag else ""
+    fig.suptitle(f"Separated TLS Components vs Bias Sweep Rate{suffix}", fontsize=24, fontweight="bold")
+    fig.supxlabel(r"$\dot{E}_{DC}$ ($V/(\mu m\cdot s)$)", fontsize=20)
+    fig.supylabel(r"$\tan\delta$ ($\times 10^6$)", fontsize=20)
+
+    _draw_comp_row(ax1, ax2, df, cmap, norm)
 
     ax1.set_title(r"$\tau$-TLS Component", fontsize=20)
     ax2.set_title("Clamped S-TLS Component", fontsize=20)
-
-    ax1.tick_params(labelsize=16)
-    ax2.tick_params(labelsize=16)
 
     cbar = fig.colorbar(sm, ax=ax2, aspect=30, pad=0.03)
     cbar.set_label("Drive Power (dBm)", fontsize=20)
@@ -327,8 +300,41 @@ def plot_processed_data(input_file, save_path):
     plt.tight_layout()
     save_path.parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(save_path, dpi=300)
+    plt.close(fig)
     print(f"Processed data plot saved to: {save_path}")
-    # plt.show()
+
+
+def plot_processed_joint(df_by_volt, save_path):
+    """Stacks each voltage's (tau-TLS, S-TLS) panels into one shared-axis joint comparison figure."""
+    n_v = len(df_by_volt)
+    all_powers = np.concatenate([d["power"].unique() for d in df_by_volt.values()])
+    cmap = cm.plasma
+    norm = mcolors.Normalize(vmin=all_powers.min(), vmax=all_powers.max())
+    sm = cm.ScalarMappable(cmap=cmap, norm=norm)
+    sm.set_array([])
+
+    fig, axes = plt.subplots(n_v, 2, sharex=True, sharey=True, figsize=[16, 6.2 * n_v], squeeze=False)
+    volt_title = " + ".join(df_by_volt.keys())
+    fig.suptitle(f"Joint Separated TLS Components ({volt_title})", fontsize=24, fontweight="bold")
+    fig.supxlabel(r"$\dot{E}_{DC}$ ($V/(\mu m\cdot s)$)", fontsize=20)
+
+    for row_idx, (v_str, df_v) in enumerate(df_by_volt.items()):
+        ax1, ax2 = axes[row_idx]
+        _draw_comp_row(ax1, ax2, df_v, cmap, norm, row_label=v_str)
+        if row_idx == 0:
+            ax1.set_title(r"$\tau$-TLS Component", fontsize=20)
+            ax2.set_title("Clamped S-TLS Component", fontsize=20)
+
+    fig.subplots_adjust(right=0.90, top=0.92, hspace=0.10, wspace=0.06)
+    cbar_ax = fig.add_axes([0.92, 0.12, 0.018, 0.78])
+    cbar = fig.colorbar(sm, cax=cbar_ax)
+    cbar.set_label("Drive Power (dBm)", fontsize=20)
+    cbar.ax.tick_params(labelsize=16)
+
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Joint processed plot saved to: {save_path}")
 
 
 # =====================================
@@ -336,8 +342,39 @@ def plot_processed_data(input_file, save_path):
 # =====================================
 if __name__ == "__main__":
     if PLOT_MODE == "data":
-        plot_raw_data(DATAFILE, PLOTFILE)
+        for v_str in TARGET_VOLTAGES:
+            v_cfg = get_paths(volt=v_str)
+            plot_raw_data(
+                v_cfg["raw_csv"],
+                v_cfg["data_dir"] / "Plots" / "xi_Plot.png",
+                v_cfg["data_dir"],
+                title_tag=v_str,
+            )
+
     elif PLOT_MODE == "comp":
-        plot_processed_data(DATAFILE, PLOTFILE)
+        plots_dir = COMP_DIR / "Plots"
+        if IS_JOINT:
+            df_by_volt = {}
+            combined_df = None
+            for v_str in TARGET_VOLTAGES:
+                slice_csv = COMP_DIR / f"processed_compute_{v_str}.csv"
+                if slice_csv.exists():
+                    df_v = pd.read_csv(slice_csv)
+                    df_v.columns = df_v.columns.str.strip()
+                else:
+                    if combined_df is None:
+                        combined_df = pd.read_csv(cfg["processed_csv"])
+                        combined_df.columns = combined_df.columns.str.strip()
+                    df_v = combined_df[combined_df["voltage"].astype(str) == v_str].copy()
+
+                df_by_volt[v_str] = df_v
+                plot_processed_data(df_v, plots_dir / f"Comp_Plot_{v_str}.png", title_tag=f"{VOLT_TAG} — {v_str}")
+
+            plot_processed_joint(df_by_volt, plots_dir / "Comp_Plot_Joint.png")
+        else:
+            df_single = pd.read_csv(cfg["processed_csv"])
+            df_single.columns = df_single.columns.str.strip()
+            plot_processed_data(df_single, plots_dir / "Comp_Plot.png", title_tag=VOLT_TAG)
+
     else:
-        print("Final plotting mode not yet configured.")
+        print(f"Final plotting mode not yet configured (target: {FINAL_DIR / f'{VOLT_TAG}_Plot.png'}).")

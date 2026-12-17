@@ -345,7 +345,7 @@ def analyze_bloch_fit(chain_file):
         plt.close()
 
     # 8. Plotting: 1D Posterior Histograms
-    fig_hist, axes_hist = plt.subplots(1, ndim, figsize=(4.5 * ndim, 5))
+    _fig_hist, axes_hist = plt.subplots(1, ndim, figsize=(4.5 * ndim, 5))
     weights_pct = np.full(len(flat_samples), 100.0 / len(flat_samples))
 
     for i in range(ndim):
