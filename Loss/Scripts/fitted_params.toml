@@ -39,22 +39,22 @@ beta = 0.3020
 # =============================================
 
 [tau_results.Al-Sapp.6789_MHz.3V]
-p_tau_D = 24.2587
-log10_G1_MHz = -0.1581
-log10_tan0 = -5.0652
-log10_tan_bg = -5.5267
+p_tau_D = 22.6286
+log10_G1_MHz = -0.3491
+log10_tan0 = -5.0637
+log10_tan_bg = -5.5252
 
 [tau_results.Al-Sapp.6789_MHz.5V]
-p_tau_D = 25.5158
-log10_G1_MHz = -0.6385
-log10_tan0 = -5.0644
-log10_tan_bg = -5.5185
+p_tau_D = 14.6773
+log10_G1_MHz = -1.4863
+log10_tan0 = -5.0574
+log10_tan_bg = -5.5285
 
 [tau_results.Al-Sapp.6789_MHz.Joint_3V_5V]
-p_tau_D = 25.0238
-log10_G1_MHz = -0.1320
-log10_tan0 = -5.0650
-log10_tan_bg = -5.5231
+p_tau_D = 21.5632
+log10_G1_MHz = -0.6193
+log10_tan0 = -5.0622
+log10_tan_bg = -5.5228
 
 [tau_results.Al-Sapp.6427_MHz.5V]
 p_tau_D = 60.1472
