@@ -1,17 +1,23 @@
-"files.exclude": {
-    "**/.obsidian": true,
-    "**/*.aux": true,
-    "**/*.bbl": true,
-    "**/*.blg": true,
-    "**/*.fdb_latexmk": true,
-    "**/*.fls": true,
-    "**/*.log": true,
-    "**/*.out": true,
-    "**/*.synctex.gz": true,
-    "**/*.toc": true
-},
-"search.exclude": {
-    "**/.obsidian/**": true,
-    "**/02_Literature/attachments/**": true,
-    "**/99_Templates/**": true
+{
+    "files.exclude": {
+        "Loss": true,
+        "Shift": true,
+        "Manuscripts": true,
+        "PhD_Vault": true,
+        "**/.obsidian": true,
+        "**/*.aux": true,
+        "**/*.bbl": true,
+        "**/*.blg": true,
+        "**/*.fdb_latexmk": true,
+        "**/*.fls": true,
+        "**/*.log": true,
+        "**/*.out": true,
+        "**/*.synctex.gz": true,
+        "**/*.toc": true
+    },
+    "search.exclude": {
+        "**/.obsidian/**": true,
+        "**/02_Literature/attachments/**": true,
+        "**/99_Templates/**": true
+    }
 }

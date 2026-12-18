@@ -412,7 +412,7 @@ def main():
         y_exp = df["loss_tangent"].values.astype(np.float64)
         nu = df["bias_frequency"].values.astype(np.float64)
         power = df["drive_power"].values.astype(np.float64)
-        Eb = 2.0 * v_bias * nu * E_mean
+        Eb = 2.0 * v_bias * nu * E_mean # type: ignore
         E_ac = E_vac * np.sqrt(n_ph)
         n_pts = len(n_ph)
 

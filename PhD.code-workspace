@@ -102,7 +102,7 @@
         {
             "label": "Tail Loss Log (Select Route)",
             "type": "shell",
-            "command": "bash -l -c 'shopt -s nullglob; files=(Loss/Logs/${input:lossMaterial}/${input:lossResonator}/${input:lossVoltage}/${input:lossBranch}/${input:lossLogFile}); ((${#files[@]})) || { echo \"No matching logs: ${files[*]:-none}\"; exit 1; }; exec tail -F -n 10 \"${files[@]}\"'",
+            "command": "bash -l -c 'shopt -s nullglob; pat=\"Loss/Logs/${input:lossMaterial}/${input:lossResonator}/${input:lossVoltage}/${input:lossBranch}/${input:lossLogFile}\"; files=(Loss/Logs/${input:lossMaterial}/${input:lossResonator}/${input:lossVoltage}/${input:lossBranch}/${input:lossLogFile}); ((${#files[@]})) || { echo \"No matching logs for: $pat\"; exit 1; }; echo \"Tailing: ${files[*]}\"; exec tail -F -n 10 \"${files[@]}\"'",
             "presentation": {
                 "reveal": "always",
                 "panel": "new",
@@ -114,14 +114,13 @@
         {
             "label": "Tail Active Config Log",
             "type": "shell",
-            "command": "bash -l -c 'ROUTE=$(python3 -c \"import tomllib; a=tomllib.load(open(\\\"Scripts/config.toml\\\",\\\"rb\\\"))[\\\"active\\\"]; print(f\\\"{a[\\\"material\\\"]}/{a[\\\"resonator\\\"]}/{a[\\\"voltage\\\"]}\\\")\"); echo \"Tailing  Loss/Logs/$ROUTE/${input:lossStage}\"; tail -F -n 10 Loss/Logs/$ROUTE/${input:lossStage}'",
+            "command": "bash -l -c 'shopt -s nullglob; ROUTE=$(python -c \"import sys; sys.path[:0]=[\\\"Loss/Scripts\\\",\\\"Scripts\\\"]; from project_config import get_paths; c=get_paths(); v=\\\"Joint/\\\"+\\\"_\\\".join(c[\\\"voltages\\\"]) if c[\\\"is_joint\\\"] else c[\\\"voltages\\\"][0]; print(\\\"/\\\".join([c[\\\"material\\\"], c[\\\"resonator\\\"], v]))\"); [ -n \"$ROUTE\" ] || { echo \"Failed to resolve active route via project_config.py\"; exit 1; }; pat=\"Loss/Logs/$ROUTE/${input:lossBranch}/${input:lossLogFile}\"; files=(Loss/Logs/$ROUTE/${input:lossBranch}/${input:lossLogFile}); ((${#files[@]})) || { echo \"No matching logs for: $pat\"; exit 1; }; echo \"Tailing: ${files[*]}\"; exec tail -F -n 10 \"${files[@]}\"'",
             "presentation": {
                 "reveal": "always",
                 "panel": "new",
                 "focus": true,
                 "clear": true
             },
-            "isBackground": true,
             "problemMatcher": []
         },
         {
@@ -133,7 +132,8 @@
                 "panel": "new",
                 "focus": true,
                 "clear": true
-            }
+            },
+            "problemMatcher": []
         }
     ],
     "inputs": [
@@ -164,23 +164,26 @@
         {
             "id": "lossVoltage",
             "type": "pickString",
-            "description": "Select Bias Voltage:",
+            "description": "Select Bias Voltage / Mode:",
             "default": "5V",
             "options": [
                 {"label": "3V", "value": "3V"},
                 {"label": "5V", "value": "5V"},
                 {"label": "10V", "value": "10V"},
+                {"label": "Joint 3V + 5V", "value": "Joint/3V_5V"},
+                {"label": "All Joint Runs (Joint/*)", "value": "Joint/*"},
                 {"label": "3V & 5V (Simultaneous)", "value": "{3V,5V}"},
-                {"label": "All Voltages (*)", "value": "*"}
+                {"label": "3V, 5V & Joint 3V+5V (Simultaneous)", "value": "{3V,5V,Joint/3V_5V}"},
+                {"label": "All Single & Joint (*)", "value": "{*,Joint/*}"}
             ]
         },
         {
             "id": "lossBranch",
             "type": "pickString",
-            "description": "Select Stage Branch (Grid logs live under Compute):",
+            "description": "Select Stage Branch (Grid & Benchmark logs live under Compute):",
             "default": "Compute",
             "options": [
-                {"label": "Compute (Includes Grid & Compute logs)", "value": "Compute"},
+                {"label": "Compute (Includes Grid, Compute & Benchmark logs)", "value": "Compute"},
                 {"label": "Fit", "value": "Fit"}
             ]
         },
@@ -188,12 +191,13 @@
             "id": "lossLogFile",
             "type": "pickString",
             "description": "Select Log File (for chosen branch):",
-            "default": "Tau_compute.log",
+            "default": "Tau_Compute.log",
             "options": [
                 {"label": "[Grid] Tau Grid", "value": "tau_loss_grid.log"},
                 {"label": "[Grid] S Grid", "value": "S_loss_grid.log"},
                 {"label": "[Compute] Tau Compute", "value": "Tau_Compute.log"},
                 {"label": "[Compute] S Compute", "value": "S_compute.log"},
+                {"label": "[Compute] Bloch Benchmark", "value": "Bloch_Benchmark.log"},
                 {"label": "[Compute/Grid] All Compute Logs", "value": "*.log"},
                 {"label": "[Fit] Tau0 Fit", "value": "Tan0_Fit.log"},
                 {"label": "[Fit] Tau Fit", "value": "Tau_Fit.log"},
@@ -206,7 +210,7 @@
             "id": "customLogFilter",
             "type": "promptString",
             "description": "Enter log path(s) or pattern (relative to root or absolute):",
-            "default": "Logs/Al-Sapp/6789_MHz/{3V,5V}/Compute/S_loss_grid.log"
+            "default": "Loss/Logs/Al-Sapp/6789_MHz/{3V,5V,Joint/3V_5V}/Compute/S_loss_grid.log"
         }
     ]
 }

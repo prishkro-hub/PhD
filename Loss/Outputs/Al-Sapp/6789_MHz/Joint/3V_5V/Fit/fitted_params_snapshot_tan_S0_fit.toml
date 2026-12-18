@@ -39,50 +39,66 @@ beta = 0.3020
 # =============================================
 
 [tau_results.Al-Sapp.6789_MHz.3V]
-p_tau_D = 24.2587
-log10_G1_MHz = -0.1581
-log10_tan0 = -5.0652
-log10_tan_bg = -5.5267
+p_tau_D = 22.6286
+log10_G1_MHz = -0.3491
+log10_tan0 = -5.0637
+log10_tan_bg = -5.5252
 
 [tau_results.Al-Sapp.6789_MHz.5V]
-p_tau_D = 25.5158
-log10_G1_MHz = -0.6385
-log10_tan0 = -5.0644
-log10_tan_bg = -5.5185
+p_tau_D = 14.6773
+log10_G1_MHz = -1.4863
+log10_tan0 = -5.0574
+log10_tan_bg = -5.5285
 
 [tau_results.Al-Sapp.6789_MHz.Joint_3V_5V]
-p_tau_D = 25.0238
-log10_G1_MHz = -0.1320
-log10_tan0 = -5.0650
-log10_tan_bg = -5.5231
+p_tau_D = 21.5563
+log10_G1_MHz = -0.6204
+log10_tan0 = -5.0622
+log10_tan_bg = -5.5229
 
 [tau_results.Al-Sapp.6427_MHz.5V]
-p_tau_D = 49.7376
-log10_G1_MHz = 0.3373
-log10_tan0 = -5.1382
-log10_tan_bg = -5.1524
+p_tau_D = 60.1472
+log10_G1_MHz = 1.1018
+log10_tan0 = -5.1536
+log10_tan_bg = -5.1555
 
 [tau_results.Al-Sapp.6427_MHz.3V]
-p_tau_D = 53.6118
-log10_G1_MHz = 0.9929
+p_tau_D = 53.6171
+log10_G1_MHz = 0.9924
 log10_tan0 = -5.1606
-log10_tan_bg = -5.1565
+log10_tan_bg = -5.1564
 
 [tau_results.Al-Sapp.6427_MHz.Joint_3V_5V]
-p_tau_D = 49.1619
-log10_G1_MHz = 0.8616
-log10_tan0 = -5.1591
-log10_tan_bg = -5.1546
+p_tau_D = 54.0839
+log10_G1_MHz = 0.9828
+log10_tan0 = -5.1581
+log10_tan_bg = -5.1552
 
 # =============================================
 # 2. FITTED INTRINSIC S-LOSS (tan_s0) PARAMS
 # =============================================
+
+[tan_s0_results.Al-Sapp.6789_MHz.3V]
+log10_A_param = -8.4882
+B_param = 1.3516
+C_param = 5.8538
+log10_D_param = 6.3367
 
 [tan_s0_results.Al-Sapp.6789_MHz.5V]
 log10_A_param = -8.3720
 B_param = 1.3488
 C_param = 6.0702
 log10_D_param = 6.2624
+
+[tan_s0_results.Al-Sapp.6789_MHz.Joint_3V_5V]
+log10_A_param_3V = -7.8318
+B_param_3V = 1.1109
+C_param_3V = 5.8402
+log10_D_param_3V = 6.5249
+log10_A_param_5V = -7.4347
+B_param_5V = 1.0133
+C_param_5V = 6.0958
+log10_D_param_5V = 6.5356
 
 # =============================================
 # 3. FITTED S-TLS SATURATION POSTERIOR MEDIANS
@@ -94,12 +110,8 @@ log_10_GS_MHz = 1.5254
 A_val = 0.8279
 
 [s_tls_results.Al-Sapp.6789_MHz.5V]
-p_s_D = 542.1729
-log_10_GS_MHz = 3.3208
-A_val = 0.9877
+p_s_D = 547.3391
+log_10_GS_MHz = 3.2154
+A_val = 1.0081
 
-[tan_s0_results.Al-Sapp.6789_MHz.3V]
-log10_A_param = -8.4882
-B_param = 1.3516
-C_param = 5.8538
-log10_D_param = 6.3367
+[s_tls_results.Al-Sapp.6789_MHz.3V_5V]
