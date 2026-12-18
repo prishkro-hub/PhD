@@ -1,0 +1,243 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{keyval}
+\usepackage{amsmath}
+\usepackage{bm}
+\usepackage{xcolor}
+\DeclareMathOperator{\sech}{sech}
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\Imp}[1]{\mathfrak{Im}\bab{#1}}
+\newcommand{\Rep}[1]{\mathfrak{Re}\bab{#1}}
+\usepackage{amssymb}
+\usepackage{derivative}
+\usepackage{physics}
+\usepackage{physics2}
+\usephysicsmodule{ab,braket,diagmat,xmat}
+\usepackage{float}
+\usepackage{geometry}
+\geometry{
+ a4paper,
+ total={170mm,257mm},
+ left=20mm,
+ top=20mm,
+ }
+\setlength{\jot}{25pt}
+\usepackage{hyperref}
+
+\title{Frequency Shift v2}
+\author{Roy-Israel Prishkulnik}
+\date{March 2026}
+
+\begin{document}
+
+\section{Proportionality to the Vacuum Field}
+First, we should clear up what the HFSS data actually contains. The different .fld files contain scalar values of the \textbf{Field per Volt Transfer Function}, i.e. $E_s = F_{cav}/(1 \text{ Volt})\ [m^{-1}]$.
+In the HFSS interpreter, both the AC and DC fields are proportionate to the RMS vacuum field:
+\begin{equation}
+    F^2_{AC} = n_{ph} \pqty{\frac{2\hbar\omega_0}{C}}\cdot \expval{|E_s|}^2 \, ;\quad \dot{F}_{DC} = 2\nu V_{max} \expval{|E_s|}.
+\end{equation}
+The prefactor in the AC expression is actually the voltage at one photon. Since the quantum resonator's energy is
+\begin{equation}
+    U_E = n_{ph} \cdot \hbar\omega_0 = \frac12CV_{max}^2 \Rightarrow V_{max}^2 = \frac{2\hbar\omega_0}{C}n_{ph},
+\end{equation}
+for $n_{ph}=1$ we get $V_{max} = (2\hbar\omega_0)/C$.
+The vacuum field is defined as the RMS field at 1 photon, i.e.
+\begin{equation}
+    F_{vac} = |E_s|\cdot V(n_{ph}=1) =  \sqrt{\frac{2\hbar\omega_0}{C}}\cdot \expval{|E_s|}
+\end{equation}
+This gives the following equivalences between the script and the paper:
+\begin{equation}
+    F_{AC}^2 = (F_{vac}\cdot \sqrt{n_{ph}})^2 = n_{ph} \pqty{\frac{2\hbar\omega_0}{C}}\cdot \expval{|E_s|}^2\ ;\quad \dot{F}_{DC} = \frac{\nu V_{max}}{h_v} = 2\nu V_{max}\cdot \expval{|E_s|}.
+\end{equation}
+The paper takes the angular average into $h_v$ so the script has an additional factor of $1/\sqrt{3}$.
+\\\\
+Let's consider the CPW's electrostatics to both understand why both fields can be taken as proportionate to the cavity's field and how that field is spatially distributed inside the cavity.
+\\
+Consider a CPW oriented along the z axis. We note $\vb{r_t}\equiv(x,y)$ for brevity. The resonator's gap is $g=5\ \mu m$, the AC field's wavelength is $\lambda_{MW} = c/f \approx 4.4\ cm$ (for $f = 6.789\ GHz$). We break up the field into its tangential and longitudinal components:
+\begin{equation}
+    \vb{F} = F_t(\vb{r_t},z,t)\vb{\hat{r}_t} + F_z(\vb{r_t},z,t)\vu{z}.
+\end{equation}
+At resonance, the AC field is a standing wave in form of
+\begin{equation}
+    \vb{F_{AC}}(\vb{r_t},z,t) = \Re\Bqty{[F_t(\vb{r_t})\vb{\hat{r}_t} + E_z(\vb{r_t})\vu{z}] e^{-i(\omega_0t \pm \beta z)}}\ ,\quad \beta \equiv \frac{\omega_0}{\sqrt{\mu_0\epsilon}} = \frac{2\pi}{\lambda_{MW}}.
+\end{equation}
+In the charge-free regions of the dielectric, Gauss's Law gives:
+\begin{equation}
+    \div{(\epsilon\vb{F_{AC}})} = \nabla_t\vdot(\epsilon\vb{F_t}) + i\beta\epsilon F_z = 0
+\end{equation}
+Since the transverse spatial derivative scales as $1/g$, we find that the ratio between the longitudinal and transverse field components is
+\begin{equation}
+    \frac{\vqty{F_z}}{\vqty{F_t}} \sim \beta g = \frac{2\pi g}{\lambda_{MW}} \approx \frac{2\pi \cdot 5\ \mu m}{4.4\ cm} \approx 7.11\cdot 10^{-4} \ll 1.
+\end{equation}
+So we can safely neglect the longitudinal part of the field, which is why the HFSS data sets it to 0 across all interfaces.
+\\
+According to Faraday's Law. $\curl{\vb{F}} = -\pdv{\vb{B}}{t}$. Let's look at both fields:
+\begin{itemize}
+    \item \textbf{DC:} The bias voltage frequency $\nu \le 6.579\ kHz$, which means that $\omega_{DC}/\omega_0 \sim 10^{-6}$. This lets us set $\curl{\vb{F_{DC}}}\approx 0$ safely.
+    \item \textbf{AC:} The curl's longitudinal component is $\vu{z}\vdot(\curl{\vb{F_{AC}}}) = \vu{z}(\nabla_t\cross\vb{F_t}) = \pdv{F_y}{x} - \pdv{F_x}{y} = i\omega_0B_z$. At the same time, for a thin superconductor ($d,g \ll \lambda_MW$), the surface supercurrent flows primarily along the longitudinal axis, i.e. $\vb{J}\approx J_z\vu{z}$. This is due to several factors:
+    \begin{enumerate}
+        \item The superconducting film is bounded by an insulating substrate and a vacuum/oxide layer, so $J_y=0$ at both ends ($y=0$ and $y=h$). Since the film's thickness is smaller or comparable to the London penetration length ($d\lesssim\lambda_L$) which is around 15-20 nm in Al-O, the microwave field fully penetrates it. The resulting currently density is nearly uniform across the depth and flows purely as a 2D planar sheet current:
+        \begin{equation}
+            \vb{K}(x,z) = \int_0^h \vb{J}(x,y,z)dy\ ;\quad \frac{\vqty{J_y}}{\vqty{J_z}} \sim \frac{h}{\lambda_{MW}} \sim 10^{-5} \ll 1.
+        \end{equation}
+        \item At the left and right edges of the center conductor ($x = \pm d/2$), the metal terminates at the insulating gap g. Current cannot jump into the dielectric gap, imposing the boundary condition
+        \begin{equation}
+            J_x\pqty{x=\pm\frac{d}{2},z} = 0.
+        \end{equation}
+        Inside the strip, the 2D sheet current $\vb{K}$ and surface charge density $\sigma_s$ obey charge continuity:
+        \begin{equation}
+            \pdv{K_x}{x} + \pdv{K_y}{y} + i\omega_0\sigma_s = 0.
+        \end{equation}
+        The longitudinal current derivative is
+        \begin{equation}
+            \pdv{K_z}{z} \sim i\beta K_z.
+        \end{equation}
+        Comparing the spatial derivatives across the width ($\partial_x \sim 1/d$) and along the wavelength ($\partial_z \sim \beta$) gives:
+        \begin{equation}
+            \frac{\vqty{J_x}}{\vqty{J_z}} \sim \beta d = \frac{2\pi d}{\lambda_{MW}} \sim \frac{2\pi \cdot 10\ \mu m}{4.4\ cm} \approx 1.4\cdot 10^{-3} \ll 1.
+        \end{equation}
+    \end{enumerate}
+    Hence, the vector potential is $\vb{A}\approx A_z\vu{z}$. Taking the rotor gives $\vb{B} = \vb{B_t}$, or $\curl{\vb{F_{AC}}} \propto B_z = 0$.
+\end{itemize}
+Even if we were to account for jumps in the permittivity $\epsilon$ across the different surfaces, we would get
+\begin{equation}
+    \frac{\vqty{\nabla_t\cross\vb{F_t}}}{\vqty{\nabla_t\vdot\vb{F_t}}} \sim \frac{\omega_0B_z}{F_t/g} \sim \order{\frac{g^2}{\lambda_{MW}}} \sim 10^{-6} \ll 1
+\end{equation}
+In conclusion, both transverse fields are curl-less, letting us set $\vb{F_t}(x,y,z,t) = -\grad{\Phi}(x,y,z,t)$.
+\newpage
+Now let us look at the AC field's Helmholtz equation, derived after plugging the potential back into the Laplace equation:
+\begin{equation}
+    \div{\bqty{\epsilon\grad{\Phi_{AC}}}} + k_m^2\Phi_{AC} = 0 \ ,\quad k_m \equiv \omega_0\sqrt{\mu_0\epsilon_m} = \frac{2\pi}{\lambda_m},
+\end{equation}
+where the index $m$ denotes the specific layer in the CPW: metal, oxide, and vacuum; the permittivity is $\epsilon_m = \epsilon_0\epsilon_{r,m}$.
+\\
+Using the z-axis solution, we get
+\begin{align}
+    &\nabla_t\vdot\bqty{\epsilon(x,y)\nabla_t\Phi_{AC}} + \epsilon(x,y)\bqty{k^2(x,y) - \beta^2}\Phi_{AC} = 0
+    \\
+    \Rightarrow \quad &\epsilon(x,y)\nabla_t^2\Phi_{AC} + \nabla_t\epsilon(x,y)\vdot\nabla_t\Phi_{AC} + \epsilon(x,y)\bqty{k^2(x,y) - \beta^2}\Phi_{AC} = 0.
+\end{align}
+Since the potential changes from $0$ to $V_{AC}$ across the gap, $\vqty{\nabla_t^2\Phi_{AC}} \sim \vqty{\Phi_{AC}}/g^2$.
+\\
+The third term can be expanded directly from the definitions of $k_m,\beta$:
+\begin{equation}
+    \vqty{(k_m^2 - \beta^2)\Phi_{AC}} = \frac{\omega_0^2}{c^2}\vqty{\epsilon_{r,m} - \epsilon_{eff}}\vqty{\Phi_{AC}} \sim \frac{4\pi^2}{\lambda_{MW}^2}\vqty{\Phi_{AC}}.
+\end{equation}
+The ratio between the two terms is then
+\begin{equation}
+    \frac{\vqty{(k_m^2 - \beta^2)\Phi_{AC}}}{\vqty{\nabla_t^2\Phi_{AC}}} \sim \pqty{\frac{2\pi g}{\lambda_{MW}}}^2 \approx 5.05\cdot 10^-7 \ll 1.
+\end{equation}
+This means that the dynamic Helmholtz term is negligible compared to the transverse Laplacian term.
+\\
+The second term needs to be analyzed in both the bulk and the different surfaces.
+\begin{enumerate}
+    \item \textbf{The Homogeneous Bulk Regions:} In these regions $\nabla_t\epsilon = 0$. The only terms remaining are the first and third whose ratio we've already shown to be remarkably small.
+    \item \textbf{The Dielectric Interfaces and Oxide Layer:} Here $\nabla_t\epsilon \neq 0$. In these transition zones the permittivity changes by $\Delta\epsilon \sim \epsilon$ across a thin layer of thickness $l_\epsilon \ll g$ along the interface normal $\vb{n}$, where $l_\epsilon$ is usually around a few nanometers. across this later, the permittivity gradient points along the surface normal, and the two relevant magnitudes are
+    \begin{equation}
+        \vqty{\nabla_t\epsilon} \sim \frac{\Delta\epsilon}{l_\epsilon}\ ,\quad \vqty{\nabla_t\Phi_{AC}} \sim \frac{\vqty{\Phi_{AC}}}{g}.
+    \end{equation}
+    This gives the scale of the second term:
+    \begin{equation}
+        \vqty{\nabla_t\epsilon\vdot\nabla_t\Phi_{AC}} \sim \frac{\Delta\epsilon}{l_\epsilon}\frac{\vqty{\Phi_{AC}}}{g}.
+    \end{equation}
+    Because the potential's normal derivative must preserve the continuity condition $\epsilon_1F_{n,1} = \epsilon_2F_{n,2}$, the second derivative in the transition layer scales as
+    \begin{equation}
+        \vqty{\epsilon\nabla_t^2\Phi_{AC}} \approx \vqty{\epsilon \pdv[2]{\Phi_{AC}}{n}} \sim \frac{\Delta\epsilon}{l_\epsilon}\frac{\vqty{\Phi_{AC}}}{g}.
+    \end{equation}
+    This means that in the transition layer, both terms are of the same dominant order $\order{\epsilon\vqty{\Phi_{AC}}/l_\epsilon g}$.
+    \\
+    The ratio between the Helmholtz term and gradient product term in the transition layer is, accordingly:
+    \begin{equation}
+        \frac{\vqty{(k_m^2 - \beta^2)\Phi_{AC}}}{\vqty{\nabla_t\epsilon\vdot\nabla_t\Phi_{AC}}} \sim \frac{\epsilon(2\pi/\lambda_{MW})^2\vqty{\Phi_{AC}}}{\Delta\epsilon\vqty{\Phi_{AC}}/(l_\epsilon g)} \sim \pqty{\frac{l_\epsilon}{g}}\pqty{\frac{2\pi g}{\lambda_{MW}}}^2 \sim (10^{-3}) \times (3\cdot10^{-6}) \sim 10^{-9} \ll 1.
+    \end{equation}
+    This means that the Helmholtz term is even more negligible in this layer.
+    \item \textbf{The Sharp-Interface Limit ($l_\epsilon\to0$):} If the permittivity's jump across the boundary $n = 0$ is sharp enough to be modeled as $\nabla_t\epsilon = (\epsilon_2-\epsilon_1)\vu{n}\delta(n)$, integrating the full Helmholtz equation across a box of thickness $l_\epsilon\to0$ around the interface gives:
+    \begin{align}
+        &\lim_{l_\epsilon\to0}\int\limits_{-l_\epsilon/2}^{+l_\epsilon/2}\bqty{\epsilon\nabla_t^2\Phi_{AC}+\nabla_t\epsilon\vdot\nabla_t\Phi_{AC} + \epsilon(k^2-\beta^2)\Phi_{AC}}dn = \nonumber
+        \\
+        &\lim_{l_\epsilon\to0}\int\limits_{-l_\epsilon/2}^{+l_\epsilon/2}\bqty{\partial_n(\epsilon\partial_n\Phi_{AC}) + \epsilon(k^2-\beta^2)\Phi_{AC}}dn = \bqty{\epsilon \pdv{\Phi_{AC}}{n}}_1^2 + \order{l_\epsilon} = 0
+    \end{align}
+\end{enumerate}
+In summary, since the dynamic Helmholtz term is negligible across the resonator cavity, so both fields obey the same Laplace Equation:
+\begin{equation}
+    \nabla_t\vdot\bqty{\epsilon(x,y)\nabla_t\Phi} = 0.
+\end{equation}
+We now turn our attention to the boundary conditions at every substrate crossing.
+\begin{enumerate}
+    \item \textbf{Conductor Surface:} Let $\vu{\tau}$ be the unit vector pointing along the surface perimeter, and let $\partial\Omega_C,\partial\Omega_{gnd}$ be the surface of the center conductor and the ground plates, respectively. This gives
+    \begin{equation}
+        \vb{F_t}\vdot\vu{\tau} = -\nabla_t\Phi\vdot\vu{\tau} = -\pdv{\Phi}{\tau} = 0.
+    \end{equation}
+    This means that $\Phi(x,y,z,t)=const$ along the perimeter of the conductor's surface. From $\nabla_t\cross\vb{E_t}=0$ we get the voltage along the two surfaces $\eval{V_i}_{\partial\Omega_C} = V_i(z,t)\ ,\quad \eval{V_i}_{\partial\Omega_{gnd}} = 0$, where $i=AC,DC$ since both fields obey the same condition (but $V_{AC}\neq V_{DC}$).
+    \item \textbf{Substrate/Oxide/Vacuum Boundaries:} There are no free charges along the boundary's surface ($\sigma_f = 0$), so the transition conditions are
+    \begin{itemize}
+        \item $\vu{n}\cross(E_{t1} - E_{t2}) = 0 \Rightarrow \Phi_1 = \Phi_2$.
+        \item $\epsilon_1\pdv{\Phi_1}{n} = \epsilon2\pdv{\Phi_2}{n}$.
+    \end{itemize}
+    Since at low T the bulk permittivity does not have any dipole dispersion between 6 kHz and 7 GHz, $\epsilon_{DC} = \epsilon_{AC}$.
+    \item \textbf{Normalized Uniqueness:} Let's normalize each potential by its corresponding value at the center perimeter:
+    \begin{equation}D
+        \Phi_{AC}(x,y) = \frac{\Phi_{AC}(x,y,z,t)}{V_{AC}(z,t)}\ ,\quad \Phi_{C}(x,y) = \frac{\Phi_{DC}(x,y,t)}{V_{DC}(t)}.
+    \end{equation}
+    Both normalized potentials now solve the boundary equation
+    \begin{equation}
+        \nabla_t\vdot\bqty{\epsilon(x,y)\nabla_t\Phi} = 0\ ;\quad \eval{\Phi}_{\partial\Omega_c} = 1,\ \eval{\Phi}_{\partial\Omega_{gnd}} = 0.
+    \end{equation}
+\end{enumerate}
+Since both fields obey the same Laplace Equation with the same Boundary Conditions, they are colinear and proportional to the same geometric field, which is the one given by the HFSS field transfer function $E_s(x,y)$.
+\subsection{The Field's Spatial Dependence}
+We can now solve the Laplace equation in the resonator and use the resulting field distribution in the frequency shift calculations. Separation of variables gives the general solution
+\begin{equation}
+    \Phi(r,\theta) = A\rho^\nu\sin(\nu\theta).
+\end{equation}
+The boundary conditions $\Phi(r,0)=\Phi(r,2\pi) = 0$ means that the lowest nontrivial solution is for $\nu=1/2$. The resulting field is
+\begin{equation}
+    \vb{F}(r,\theta) = -\grad{\Phi} = -\frac{A}{2\sqrt{r}}\bqty{\sin\pqty{\frac{\theta}{2}}\vu{r} + \cos\pqty{\frac{\theta}{2}}\vu{\theta}}.
+\end{equation}
+This means that $\vqty{\vb{F}}(r) = A/(2\sqrt{r}) \Rightarrow r(F) = A^2/(4\vqty{F}^2)$. We get the field's spatial PDF from
+\begin{equation}
+    \rho(F) = \vqty{\dv{r}{F}} = \frac{A^2}{2F^3}.
+\end{equation}
+\subsection{Utilization in the Frequency Shift}
+According to cavity perturbation theory, the resonator's relative frequency shift induced by the dielectric's TLSs is:
+\begin{equation}
+    \frac{\delta\omega}{\omega} = -\frac{\int_{V_{TLS}}\delta\epsilon(\vb{r})\vqty{\vb{E(r)}}^2\,dV}{\int_{V_{tot}}\epsilon(\vb{r})\vqty{\vb{E(r)}}^2\,dV}.
+\end{equation}
+Assuming a spatially uniform and orientationally isotropic TLS distribution in $V_{TLS}$, the local change in permittivity depends solely on the field's amplitude:
+\begin{equation}
+    \delta\epsilon(\vb{r}) = \delta\epsilon\pqty{F(\vb{r})}.
+\end{equation}
+Looking solely at the numerator of eq. (gfdsf), we first multiply and divide by the TLS volume, then insert the unity integral over the Dirac delta in the field's range of values, and finally change the order of integration:
+\begin{equation}
+    \int_{V_{TLS}}\delta\epsilon(\vb{r})\vqty{\vb{F(r)}}^2\,dV = V_{TLS} \bqty{\frac{1}{V_{TLS}}\int_{V_{TLS}}dV\,\int\limits_{F_{min}}^{F_{max}}dF\,\delta\pqty{F-F(\vb{r})}\,F^2\delta\epsilon(F)} = V_{TLS}\Bqty{\int\limits_{F_{min}}^{F_{max}} \bqty{\frac{1}{V_{TLS}}\int_{V_{TLS}}\delta\pqty{F-F(\vb{r)}}}F^2\delta\epsilon(F)\,dF}.
+\end{equation}
+The bracketed expression is in fact the field's 3D Probability Distribution Function:
+\begin{equation}
+    \rho(F) = \frac{1}{V_{TLS}}\int_{V_{TLS}}\delta\pqty{E-E(\vb{r})}\,dV = \frac{1}{V_{TLS}}\dv{V(E)}{E};\quad dV(F) = \rho(F)V_{TLS},\ \int\limits_{F_{min}}^{F_{max}}\rho(F)\,dF = 1.
+\end{equation}
+We now identify the numerator of () as four times the total resonator energy. We define the TLS-layer filling/participation factor as the fraction of the total mode energy stored inside the TLS volume:
+\begin{equation}
+    U_{TLS} \equiv \frac{\int_{V_{TLS}}\epsilon_{TLS}\vqty{\vb{F(r)}}^2\,dV}{\int_{V_{tot}}\epsilon(\vb{r})\vqty{\vb{F(r)}}^2\,dV} = \frac{V_{TLS}\epsilon_{TLS}\expval{F^2}}{\int_{V_{tot}}\epsilon(\vb{r})\vqty{\vb{F(r)}}^2\,dV}\ ,\quad \expval{F^2} = \int\limits_{F_{min}}^{F_{max}}\rho(F)F^2\,dF.
+\end{equation}
+The global prefactor now becomes a purely geometric constant:
+\begin{equation}
+    \frac{V_{TLS}}{{2\int_{V_{tot}}\epsilon(\vb{r})\vqty{\vb{F(r)}}^2\,dV}} = \frac{U_{TLS}}{2\epsilon_{TLS}\expval{F^2}}
+\end{equation}
+Substituting the (),() into () gives us the frequency shift in the form of a 1D integral over the cavity field:
+\begin{equation}
+    \frac{\delta\omega}{\omega} = -\frac{U_{TLS}}{2\epsilon_{TLS}\expval{F^2}} \int\limits_{F_{min}}^{F_{max}}\rho(F)F^2\delta\epsilon(F)\,dF.
+\end{equation}
+We now plug the field PDF () into the shift (), which shows the logarithmic divergence of the frequency shift:
+\begin{equation}
+    \frac{\delta\omega}{\omega} = -\frac{U_{TLS}}{2\epsilon_{TLS}\expval{F^2}} \int\limits_{F_{min}}^{F_{max}}\frac{A^2}{2F^3}F^2\delta\epsilon(F)\,dF = -\xi_{TLS} \int\limits_{F_{min}}^{F_{max}}\frac{\delta\epsilon(F)}{F}\,dF\ ;\quad \xi_{TLS} \equiv \frac{A^2U_{TLS}}{2\epsilon_{TLS}\expval{F^2}}
+\end{equation}
+The implementation in the code is through the normalized energy-weighted probability measure:
+\begin{equation}
+    W(F)\,dF = \frac{\rho(F)F^2\,dF}{\int\limits_{E_{min}}^{E_{max}}\rho(F)F^2\,dF} = \frac{F^{-1}\,dF}{\int\limits_{E_{min}}^{E_{max}}F^{-1}\,dF} = \frac{1}{\ln\pqty{\frac{F_{max}}{F_{min}}}}\frac{dF}{F} = \frac{d(\ln F)}{\ln\pqty{\frac{F_{max}}{F_{min}}}}.
+\end{equation}
+A change of variables $u\equiv \ln F$ gives us the simple measure
+\begin{equation}
+    W(u)\,du =  \frac{du}{u_{max}-u_{min}}.
+\end{equation}
+Since the script is built upon the uniform-field calculations first, the actual implementation uses the dimensionless spatial enhancement ratio $R=E_s/\expval{F}$ and defines $u\equiv\ln R$, which results in the exact same measure form but changes the denominator's values.
+\end{document}
