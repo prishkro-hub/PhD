@@ -4,22 +4,39 @@
     "type": "split",
     "children": [
       {
-        "id": "e47b423f6945fb40",
+        "id": "6b39c86969cae850",
         "type": "tabs",
         "children": [
           {
-            "id": "4339b64af308d90f",
+            "id": "326786ffed5d539a",
             "type": "leaf",
             "state": {
-              "type": "pdf",
+              "type": "markdown",
               "state": {
-                "file": "02_Literature/Tennant Design Al on Sapp 20220621.pdf"
+                "file": "99_Templates/Template_Bureaucracy_Tracker.md",
+                "mode": "source",
+                "source": false
               },
-              "icon": "lucide-file-text",
-              "title": "Tennant Design Al on Sapp 20220621"
+              "icon": "lucide-file",
+              "title": "Template_Bureaucracy_Tracker"
+            }
+          },
+          {
+            "id": "b509c87c671c3d30",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Template_Derivation_Note.md",
+                "mode": "source",
+                "source": true
+              },
+              "icon": "lucide-file",
+              "title": "Template_Derivation_Note"
             }
           }
-        ]
+        ],
+        "currentTab": 1
       }
     ],
     "direction": "vertical"
@@ -186,10 +203,12 @@
       "bases:Create new base": false
     }
   },
-  "active": "4339b64af308d90f",
+  "active": "b509c87c671c3d30",
   "lastOpenFiles": [
-    "HFSS-Implementation.md",
+    "99_Templates/Template_Bureaucracy_Tracker.md",
+    "Template_Derivation_Note.md",
     "02_Literature/Tennant Design Al on Sapp 20220621.pdf",
+    "HFSS-Implementation.md",
     "01_Projects/26-11_Yaniv_Rosen/Loss/Al-Sapp.md",
     "01_Projects/26-11_Yaniv_Rosen/Loss/Loss_Tangent_Overview.md",
     "00_Dashboard/Home.md",
@@ -205,7 +224,6 @@
     "02_Literature/Amorphous/978-3-642-81534-8.pdf",
     "02_Literature/Amorphous/Amorphous_Oxides_Resonators.pdf",
     "99_Templates/Template_Loss_Taskflow.md",
-    "99_Templates/Template_Bureaucracy_Tracker.md",
     "99_Templates/Template_Process_Overview.md",
     "A_Mat1.md",
     "01_Projects/26-11_Yaniv_Rosen",

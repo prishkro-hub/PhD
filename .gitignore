@@ -33,25 +33,39 @@ Thumbs.db
 # SSH Keys and config (CRUCIAL)
 .ssh/
 
-# Obsidian vault files
-Vault/.Obsidian/workspace.json
-Vault/.Obsidian/workspace-mobile.json
-Vault/.Obsidian/cache/
+# Obsidian: Ignore volatile UI state and caches (prevents merge conflicts)
+**/.obsidian/workspace.json
+**/.obsidian/workspace-mobile.json
+**/.obsidian/workspace
+**/.obsidian/graph.json
+**/.obsidian/cache
+**/.obsidian/backlink.json
+**/.obsidian/plugins/*/data.json.bak
+**/.obsidian/plugins/obsidian-git/
 
-# Track LaTex source and bibliography
-!Manuscripts/**/*.tex
-!Manuscripts/**/*.bib
-!Manuscripts/**/*.cls
-!Manuscripts/**/*.sty
+# Optional: Ignore downloaded plugin binaries (keep plugin configs if you prefer)
+**/.obsidian/plugins/*/main.js
+**/.obsidian/plugins/*/styles.css
+**/.obsidian/plugins/*/manifest.json
 
-# Ignore LaTex compiler junk
-*.aux
-*.bbl
-*.blg
-*.fdb_latexmk
-*.fls
-*.nav
-*.out
-*.snm
-*.synctex.gz
-*.toc
+# Track LaTeX source files in Manuscripts/Derivations/
+!Manuscripts/Derivations/
+!Manuscripts/Derivations/**/
+!Manuscripts/Derivations/**/*.tex
+!Manuscripts/Derivations/**/*.bib
+!Manuscripts/Derivations/**/*.cls
+!Manuscripts/Derivations/**/*.sty
+
+# Ignore LaTeX build artifacts and compiled PDFs in Manuscripts/Derivations/
+Manuscripts/Derivations/**/*.aux
+Manuscripts/Derivations/**/*.bbl
+Manuscripts/Derivations/**/*.blg
+Manuscripts/Derivations/**/*.fdb_latexmk
+Manuscripts/Derivations/**/*.fls
+Manuscripts/Derivations/**/*.log
+Manuscripts/Derivations/**/*.nav
+Manuscripts/Derivations/**/*.out
+Manuscripts/Derivations/**/*.snm
+Manuscripts/Derivations/**/*.synctex.gz
+Manuscripts/Derivations/**/*.toc
+Manuscripts/Derivations/**/*.pdf
