@@ -1,0 +1,667 @@
+\documentclass{article}
+\usepackage{graphicx} % Required for inserting images
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{physics}
+\usepackage{geometry}
+\usepackage{cancel}
+\geometry{
+	left=2cm,
+	right=2cm,
+	bottom=3cm
+}
+\title{Phillips Derivations}
+\author{Roy-Israel Prishkulnik}
+\date{June 2025}
+
+\begin{document}
+
+\maketitle
+
+\section{The TLS Hamiltonian}
+\subsection{Preliminary Derivation}
+In a perfect crystal, each atom occupies a single potential minimum. Defects in the crystal can be represented as impurity atoms in multi-minima potentials. At low temperatures, quantum mechanics rules, enabling atoms to tunnel between neighbouring minima. Thus they can be represented by a double-well potential, as follows:
+\begin{equation}
+    \mathcal{H} = \mathcal{H}_1+(V-V_1)=\mathcal{H}_2+(V-V_2)
+\end{equation}
+Where $\mathcal{H}_i=\frac{p_i^2}{2m}+V_i$ is the Hamiltonian of a single well in potential $V_i$.
+\\
+Denoting each well's eigenfunctions as $\phi_i$, we can write the double-well Hamiltonian as
+\begin{equation}
+    \mathcal{H}_{\phi_1,\phi_2} =
+    \begin{pmatrix}
+        E_1 + \mel{\phi_1}{V-V_1}{\phi_1} & \mel{\phi_1}{\mathcal{H}}{\phi_2}\\
+        \mel{\phi_2}{\mathcal{H}}{\phi_1} & E_2 + \mel{\phi_2}{V-V_2}{\phi_2}
+    \end{pmatrix}
+\end{equation}
+\\
+If each $\phi_i$'s extension into the barrier is small, then their coupling to it $\mel{\phi_i}{V-V_i}{\phi_i}$ is negligible compared to $E_i$, reducing the Hamiltonian to
+\begin{equation}
+    \mathcal{H}_{\phi_1,\phi_2} =
+    \begin{pmatrix}
+        E_1 & \mel{\phi_1}{\mathcal{H}}{\phi_2} \\
+        \mel{\phi_2}{\mathcal{H}}{\phi_1} & E_2
+    \end{pmatrix}
+\end{equation}
+\\
+If we take the mean energy to be zero, we can define:
+\begin{equation}
+    \bar{E}=\frac{E_1+E_2}{2}=0\Rightarrow E_1=-E_2\Rightarrow\Delta\equiv E_2-E_1=2E_2=-2E_1
+\end{equation}
+And
+\begin{equation}
+    \Delta_0\equiv2\mel{\phi_1}{\mathcal{H}}{\phi_2}
+\end{equation}
+We can rewrite our Hamiltonian as
+\begin{equation}
+    \mathcal{H}_{\phi_1,\phi_2} = \frac{1}{2}
+    \begin{pmatrix}
+        -\Delta & \Delta_0 \\
+        \Delta_0 & \Delta
+    \end{pmatrix}
+    =\frac{1}{2}\pqty{\Delta_0{\sigma}_x - \Delta{\sigma}_z}
+\end{equation}
+We diagonalize it by transformation to the basis $\Bqty{\psi_1,\psi_2}$, which is defined by
+\begin{align}
+    &\psi_1 = \phi_1\cos{\theta} + \phi_2\sin{\theta}\\
+    &\psi_2 = \phi_1\sin{\theta} - \phi_2\cos{\theta}\\
+    &\tan{(2\theta)} = \frac{\Delta_0}{\Delta}\\
+    &E=\sqrt{\Delta^2+\Delta_0^2} \label{E}
+\end{align}
+The diagonalized Hamiltonian is thus
+\begin{equation}
+    \mathcal{H}_0 = \frac{1}{2} \mqty(\dmat{E,-E}) = \frac{1}{2}E{\sigma}_z
+\end{equation}
+
+\clearpage
+
+\subsection{Dipoles, Distribution, and Dynamics}
+\subsubsection{TLS Dipole Moment}
+The TLS dipole moment can be written in terms of $\psi_i$, with
+\begin{equation}
+    p_1 = \int\psi_1^*\,qx\,\psi_1\dd{x} = q\int \bqty{\phi_1^*x\phi_1\cos^2(\theta) + \phi_2^*x\phi_1\sin^2(\theta)+\phi_1^*x\phi_2\sin(2\theta)}\dd{x}
+\end{equation}
+\\
+A single well's dipole moment is given by
+\begin{equation}
+    p=\int\phi_1^*\,qx\,\phi_1\dd{x}=-\int\phi_2^*\,qx\,\phi_2\dd{x}
+\end{equation}
+If $\phi_1^*x\phi_2\sin(2\theta)$ is negligible (the overlap of the two wells $\int\phi_1^*\phi_2\dd{x}$ is small), then $p_1$ simplifies to
+\begin{align}
+    p_1 = q\int\bqty{\phi_1^*x\phi_1\cos^2(\theta)+\phi_2^*x\phi_2\sin^2(\theta)}\dd{x} = p\pqty{\cos^2(\theta)-\sin^2(\theta)} \nonumber \\
+    =p\cos(2\theta) = \frac{p}{\sqrt{1+\tan^2(2\theta)}} = \frac{p}{\sqrt{\frac{\Delta^2+\Delta_0^2}{\Delta^2}}}=p_0\frac{\Delta}{E}
+\end{align}
+\\
+\subsubsection{TLS Distribution}
+The distribution of the TLS depends on the distributions of both asymmetry energies $\Delta$ and tunneling amplitudes $\Delta_0$, both are taken to have a wide range of possible values due to the sheer number of defects in the material.
+\\
+For the same reason, values of $\pm\Delta$ are both equally likely, and its distribution is therefore symmetric. Singularity at $\Delta=0$ is prevented by non-degeneration (every eigenstate has one eigenenergy, so the symmetry doesn't lead to double-counting at zero).
+The scale of values depends on the thermal energy available at the glass-transition temperature, which is between $200-1000\,K$. Since we're interested in systems at around $1\,K$, they're sensitive to values at the center of $\Delta$'s distribution. Since it is broad and symmetric, we can take our overall TLS distribution $f(\Delta,\Delta_0)$ to be \textbf{independent of $\mathbf{\Delta}$}
+\\\\
+The distribution of $\Delta_0$ is likely sensitive to microscopic motion, but its general from is derived from the \textbf{WKB Formula}
+\begin{gather} \label{WKB}
+    \Delta_0 = \hbar\Omega e^{-\lambda}\\\nonumber\\
+    \lambda=d\sqrt{\frac{2mV_0}{\hbar^2}},\quad \hbar\Omega\approx\frac{E_1+E_2}{2}
+\end{gather}
+Where $d$ is the potential barrier's width, $V_0$ is its height, and $m$ is the tunneling particle's mass.
+\\
+The exponential nature of the equation means that only a few values of $\lambda$ are sampled for a wide range of values of $\Delta_0$. Hence, we can take $\lambda$ to be constant. The distribution $f(\Delta,\Delta_0)$ is then derived through inverting \eqref{WKB}:
+\begin{align}
+    \lambda &= -\ln\pqty{\frac{\Delta_0}{\hbar\Omega}}
+    \\
+    f(\Delta,\Delta_0)\dd{\Delta_0} &= g(\lambda)\dd{\lambda} = C\dd{\lambda}
+    \\ \label{dist:func}
+    f(\Delta,\Delta_0) &= C\frac{\dd{\lambda}}{\dd{\Delta_0}} = \frac{P_0}{\Delta_0}
+\end{align}
+\clearpage
+\subsubsection{TLS Dynamics}
+The dynamics of TLS are defined by specifying the amplitudes of the both wells' ground states. Excited states are neglected since the energy gap to them is far greater than temperature. The TLS ground state is then taken to be the superposition of these states:
+\begin{equation}
+    \Psi(r,t) = a_1(t)\psi_1(r)e^{-\frac{i}{\hbar}E_1t} + a_2(t)\psi_2(r)e^{-\frac{i}{\hbar}E_2t}
+\end{equation}
+The amplitudes are taken to be complex functions of time, and so two quantities define the TLS state:
+\begin{itemize}
+    \item $\abs{a_1}^2-\abs{a_2}^2 \equiv$ Difference between each single-well state's probqtyilities.
+    \item $a_1a_2^*\equiv$ The phase difference between the single-well states.
+\end{itemize}
+For a one-dimensional TLS, its dynamical dipole moment is given by
+\begin{equation}
+    \expval*{p(t)} = p_1(a_1a_1^*-a_2a_2^*)+p_{12}\pqty{a_1a_2^*e^{i\omega_0t}+a_2a_1^*e^{-i\omega_0t}}
+\end{equation}
+Where we defined the following quantities:
+\begin{equation}
+    p_1\equiv\mel{\psi_1}{qx}{\psi_1}=-p_2,\quad p_{12}\equiv\mel{\psi_1}{qx}{\psi_2},\quad \omega_0\equiv\frac{E_2-E_1}{\hbar}
+\end{equation}
+The amplitudes $\{a_1(t),a_2(t)\}$  are determined through Schr\"{o}dinger's Equation by the interaction between the TLS and either a Strain Field \textbf{(Phonons)} or an Electromagnetic Field \textbf{(Photons)}. If each boson mode's field is weak, \textbf{Perturbation Theory} applies. Stronger Fields require attention to \textbf{Phase Coherence}.
+\\
+We take the local external field to be uniform since the boson wavelengths required to induce resonant transitions below $1\,K$ are much larger than the TLS spatial scale.
+\\
+The effect of the uniform field is \textbf{a change in the asymmetry energy of the TLS}. Changes in barrier height are ignored, and so the perturbation is \textbf{diagonal in the single-well basis}:
+\begin{equation}
+    \mathcal{V}_{\phi_1,\phi_2} \propto \mqty(\dmat{1,1})\Rightarrow \mathcal{V}_{\psi_1,\psi_2} \propto
+    \begin{pmatrix}
+        \cos(2\theta) & \sin(2\theta) \\
+        \sin(2\theta) & -\cos(2\theta)
+    \end{pmatrix} =
+    \begin{pmatrix}
+        \frac{\Delta}{E} & \frac{\Delta_0}{E} \\
+        \frac{\Delta_0}{E} & -\frac{\Delta}{E}
+    \end{pmatrix}
+\end{equation}
+The general interaction Hamiltonian is thus
+\begin{equation} \label{H:int}
+    \mathcal{H}_\mathrm{int} = \bqty{\frac{\Delta}{E}{\sigma}_z + \frac{\Delta_0}{E}{\sigma}_x}\vb{p}\vdot\vb*{\xi} + \bqty{\frac{\Delta}{E}{\sigma}_z + \frac{\Delta_0}{E}{\sigma}_x}\gamma e,
+\end{equation}
+
+Where
+\begin{equation}
+    \vb{p}\equiv\frac12\pdv{\Delta}{\vb*{\xi}},\quad \gamma_{ij}\equiv\frac12\pdv{\Delta}{e_{ij}}
+\end{equation}
+And $\gamma e$ is the orientational average of $\gamma_{ij}e_{ij}$.
+\\
+Ignoring phase coherence, the only relevant parameter is the \textbf{Occupation Probqtyility}
+\begin{equation}
+    p_1\equiv a_1a_1^*,\quad p_2\equiv a_2a_2^*,\quad p_1+p_2=1
+\end{equation}
+Defining the \textbf{Transition Probqtyility from state $i$ to state $j$} as $\omega_{ij}$, we use the rate-equations
+\begin{align}
+    \label{rate:1} \dot{p}_1&=-p_1\omega_{12}+p_2\omega_{21}
+    \\
+    \label{rate:2} \dot{p}_2&=p_1\omega_{12}-p_2\omega_{21}
+\end{align}
+Defining the values at thermal equilibrium
+\begin{equation}
+    p_1(T)\equiv p_1^0,\quad p_2(T)\equiv p_2^0
+\end{equation}
+We plug the rate equations \eqref{rate:1} and \eqref{rate:2} into the condition for equilibrium
+\begin{align}
+    &\pdv{p_1}{t}=\pdv{p_2}{t}=0
+    \\
+    \Rightarrow\quad &p_1^0\omega_{12}=p_2^0\omega_{21}
+\end{align}
+For an energy difference of $E$ we get the known \textbf{Boltzmann Term}
+\begin{equation}\label{Boltz}
+    \frac{p_2^0}{p_1^0} = e^{-\frac{E}{k_BT}}=\frac{\omega_{12}}{\omega_{21}}
+\end{equation}
+Replacing $\mathbf{p_2=1-p_2}$ in eq. \eqref{rate:1}, we get
+\begin{equation} \label{rate:sim}
+    \dot{p_1} = -p_1\omega_{12}+\omega_{21}-p_1\omega_{21}=-p_1\pqty{\omega_{12}+\omega_{21}}+\omega_{21}
+\end{equation}
+The system's \textbf{Relaxation Time} is defined as the inverse of the sum of transition rates. Using eq. \eqref{rate:sim}
+\begin{equation}\label{tau:1}
+    \tau^{-1}\equiv\omega_{12}+\omega_{21}=\omega_{12}\pqty{1+e^{-\frac{E}{k_BT}}}
+\end{equation}
+\\
+*Since $\tau$ refers to occupation probqtyility, it's the relaxation time of ($a_1a_1^*-a_2a_2^*$) in \eqref{H:int}. It is often referred to as $T_1$ - \textbf{Spin-Lattice Relaxation Time}.
+\\
+\section{Calculation of $\tau/T_1$}
+\subsection{Calculating $\omega_{12}$}
+For weak strain we may use perturbation theory and FGR:
+\begin{equation} \label{FGR}
+    \omega_{12} = \sum_\alpha\frac{2\pi}{\hbar}\abs{\mel{\psi_1}{\mathcal{H}_{int}}{\psi_2}}^2g(E)n_B(E)
+\end{equation}
+Where the following quantities were used:
+\begin{itemize}
+    \item $\alpha\equiv$ Phonon polarizations
+    \item $g(E)\equiv$ Phonon density of states
+    \item $n_B(E)\equiv$ Bose factor $\bqty{\exp{(\frac{E}{k_BT})}-1}^{-1}$
+    \item $\frac{2\pi}{\hbar}\equiv$ Quantization when summing over the phase-space
+\end{itemize}
+To compute the matrix element in eq. \eqref{FGR}, we need to ascertain the \textbf{Strain Amplitude Per Phonon}. For an acoustic wave of the form $e\propto2e_0\cos(\omega t)$, the \textbf{average classical energy per unit volume} is equated to the energy of \textbf{a single phonon}. The calculation of the classical expression follows.
+\subsubsection{Calculation of the classical strain energy}
+The velocity of a strain field of the form $e=2e_0\cos(kx-\omega t)$ is
+\begin{equation}
+    v=\dv{e}{x} = -2\omega e_0\sin(kx-\omega t)
+\end{equation}
+The kinetic energy per mass element is thus
+\begin{equation} \label{Strain:K}
+    dK = \frac12(\rho\,dV)v^2 = 2\rho\omega^2e_0^2\sin^2(kx-\omega t)dV
+\end{equation}
+Where
+\begin{itemize}
+    \item $\rho\equiv\dv{m}{V}$ is the bulk density
+    \item $V$ is the material's volume
+\end{itemize}
+In analogy to a spring, the potential energy can be derived from Hooke's Law. We require
+\begin{itemize}
+    \item \textbf{The Force} $\mathbf{F} = P\dd{A}$, where $P$ is the pressure and $\dd{A}$ the area element
+    \item \textbf{The Compression} $\mathbf{\sigma} = -\pdv{s}{x}\dd{x}$, where $s$ is the displacement
+\end{itemize}
+From this we get the Potential energy density
+\begin{equation} \label{U}
+    dU = \frac12P\dd{A}\pqty{-\pdv{s}{x}}\dd{x} = 2\rho c^2e_0^2k^2\sin^2(kx-\omega t)dV
+\end{equation}
+Where the Pressure $\mathbf{P}$ was derived from
+\begin{align}
+    &\frac{1}{c^2}\pdv{P}{t}+\rho\pdv{v}{x} = 0 \nonumber
+    \\
+    \Rightarrow\quad &\pdv{P}{t} = 2\rho c^2\omega e_0k\cos(kx-\omega t) \nonumber
+    \\
+    \Rightarrow\quad &P = -2\rho c^2e_0k\sin(kx-\omega t) \label{P}
+\end{align}
+Where $c$ is the sound velocity in the material.
+Using the dispersion relation $\omega=ck$, eq. \eqref{U} becomes
+\begin{equation}
+    dU = 2\rho\omega^2e_0^2\sin^2(kx-\omega t)dV
+\end{equation}
+The total energy per unit volume is then
+\begin{equation}
+    \dv{E}{V} = \dv{K}{V} + \dv{U}{V} = 4\rho\omega^2e_0^2\sin^2(kx-\omega t)
+\end{equation}
+We average this over one cycle to get
+\begin{align}
+    \expval*{\dv{E}{V}}_T &= \frac1T\int_0^T\dv{E}{V}dt = \frac{\omega}{2\pi}\int_0^{\frac{2\pi}{\omega}}4\rho\omega^2e_0^2\sin^2(kx-\omega t)dt\nonumber
+    \\
+    &= \frac{2\rho\omega^3e_0^2}{\pi}\int_0^{\frac{2\pi}{\omega}}\bqty{\frac{1+\cos(2kx-2\omega t)}{2}}dt = \frac{\rho\omega^3e_0^2}{\phi}\bqty{t-\frac{\sin(2kx-2\omega t)}{2\omega}}_0^{\frac{2\pi}{\omega}}\nonumber
+    \\
+    &=2\rho\omega^2e_0^2
+\end{align}
+If the strain field causes a displacement of amplitude $u$, then our requisite quantity is
+\begin{equation}
+    \expval*{\dv{E}{V}} = 2\rho\omega^2u^2
+\end{equation}
+Equating this to the energy of a phonon of frequency $\omega$ and polarization $\alpha$ gives
+\begin{equation}\label{amp}
+    2\rho\omega_\alpha^2u^2=\hbar\omega_\alpha\Rightarrow e=q_\alpha u=\sqrt{\frac{\hbar}{2\rho\omega}}q_\alpha
+\end{equation}
+\\\\
+Returning to our calculation of $\omega_{12}$, we now plug eq. \eqref{amp} in the ${\sigma}_x$ part of eq. \eqref{H:int}, which gives our matrix element
+\begin{equation}\label{Mat}
+    \mel{\psi_1}{\mathcal{H}_{int}}{\psi_2} = \frac{\Delta_0}{E}\gamma_\alpha\sqrt{\frac{\hbar}{2\rho\omega}}q_\alpha
+\end{equation}
+Since we are dealing with low temperatures, we may use the \textbf{Debye Density of Phonon States}, given by
+\begin{equation}\label{DoS}
+    g(E)=\frac{E^2}{2\pi^2\hbar^3v_\alpha^3}
+\end{equation}
+Where $v_\alpha$ is the speed of sound for polarization $\alpha$, and the expression itself is per polarization.
+\\
+Plugging \eqref{DoS} and \eqref{Mat} in \eqref{FGR} we obtain the expression for $\omega_{12}$:
+\begin{align}\label{w:12}
+    \omega_{12} &= \sum_\alpha \frac{2\pi}{\hbar}\abs{\frac{\Delta_0}{E}\gamma_\alpha\sqrt{\frac{\hbar}{2\rho\omega}q_\alpha}}^2\frac{E^2}{2\pi^2\hbar^3v_\alpha^3}\,\frac{1}{e^{\beta E}-1}
+    \\
+    &= \sum_\alpha \frac{2\pi}{\hbar}\pqty{\frac{\Delta_0^2}{E^2}\gamma_\alpha^2\frac{\hbar}{2\rho\omega}q_\alpha^2}\frac{E^2}{2\pi^2\hbar^3 v_\alpha^3}\,\frac{1}{e^{\beta E}-1}
+    \\
+    &= \sum_\alpha\frac{\gamma_\alpha^2}{v_\alpha^3}\frac{\Delta_0^2}{2\pi\rho}\frac{q_\alpha^2}{\omega\hbar^3}
+\end{align}
+We can plug eq. \eqref{w:12} in eq. \eqref{tau:1} (substituting $\tau\rightarrow T_1$ from now on)
+\begin{equation} \label{tau:f}
+    T_1^{-1} = \sum_\alpha\frac{\gamma_\alpha^2}{v_\alpha^3}\frac{\Delta_0^2}{2\pi\rho}\frac{q_\alpha^2}{\omega\hbar^3}\frac{e^{\beta E}+1}{e^{\beta E}-1} = \sum_\alpha \frac{\gamma_\alpha^2}{v_\alpha^5}\frac{E\Delta_0^2}{2\pi\rho\hbar^4}\coth\pqty{\frac{E}{2k_BT}}
+\end{equation}
+\clearpage
+\section{Thermal Properties}
+\subsection{Thermal Conductivity}
+Interactions with TLS are the dominant scattering mechanism in glasses under $1\,K$, and their effect is a reduction in the \textbf{Phonon Mean Free Path}. Using detailed balance between energy absorbed by the TLS and energy lost by phonons, we get the following relation for a single TLS of energy E
+\begin{equation}
+    g(E)\dot{n}_{ph} = \dot{p}_1
+\end{equation}
+Using eq. \eqref{rate:sim} and \eqref{FGR}, this becomes (dropping the subscript for brevity)
+\begin{equation}
+    g(E)\dot{n} = -p_1(\omega_{12}+\omega_{21})+\omega_{21} = \frac{2\pi}{\hbar}g(E)\,\delta(\hbar\omega-E)\abs{\mathcal{H}_{int}}^2\,\bqty{-p_1(1+2n)+n+1}
+\end{equation}
+since
+\begin{equation}
+    -p_1(1+2n)+n+1 = (1-p_1)+n(1-2p_1)=p_2+n(p_2-p_1)=-np_1+(1+n)p_1
+\end{equation}
+We get (replacing the matrix element with eq. \eqref{Mat})
+\begin{equation}\label{n:ph}
+    \dot{n} = -\frac{2\pi}{\hbar}\,\delta(\hbar\omega-E)\pqty{\frac{\Delta_0^2}{E^2}\gamma_\alpha^2\frac{\hbar}{2\rho\omega}q_\alpha^2}\,\bqty{np_1-(n+1)p_2} = -\frac{\pi\gamma_\alpha^2\omega}{\rho v_\alpha^2}\,\frac{\Delta_0^2}{E^2}\,\bqty{np_1-(n+1)p_2}
+\end{equation}
+This defines a \textbf{Phonon Scattering rate}. Using eq. \eqref{Boltz}, which holds for detailed balance as well as equilibrium, and $p_1+p_2=1$:
+\begin{align}
+    & \frac{p_2}{p_1} = e^{\beta E}\Rightarrow p_1+p_2=p_1\pqty{1+e^{\beta E}}=1
+    \\
+    \Rightarrow\quad & p_1=\frac{1}{1+e^{\beta E}},\quad p_2=\frac{e^{\beta E}}{1+e^{\beta E}}
+    \\
+    \Rightarrow\quad & p_1-p_2 = \frac{1-e^{\beta E}}{1+e^{\beta E}}=\tanh\pqty{\frac{E}{2k_BT}}
+\end{align}
+Plugging this into eq. \eqref{n:ph} gives a scattering rate of
+\begin{equation}
+    \tau^{-1} = \frac{2\pi}{\hbar}\abs{\mel{\psi_1}{\mathcal{H}_{int}}{\psi_2}}^2\,\tanh\pqty{\frac{E}{2k_BT}} = \frac{\pi\gamma_\alpha^2\omega}{\rho v_\alpha^2}\,\frac{\Delta_0^2}{E^2}\,\tanh\pqty{\frac{E}{2k_BT}}
+\end{equation}
+\\
+The total scattering at energy $E$ is obtained by integrating over all tunneling amplitudes $\Delta_0$ using \eqref{dist:func} and noting that $\pm\Delta$ both contribute at a given $E$
+\begin{align}\label{l:ph}
+    l_\alpha^{-1}(\omega) &= \frac{1}{v_\alpha}\int_{-E}^E \frac{\pi\gamma_\alpha^2\omega}{\rho v_\alpha^2}\,\frac{\Delta_0^2}{E^2}\,\tanh\pqty{\frac{E}{2k_BT}}\,f(\Delta,\Delta_0)\dd{\Delta_0} \nonumber
+    \\
+    &= \frac{\pi\gamma_\alpha^2\omega}{\rho v_\alpha^3 E^2}\,P_0\tanh\pqty{\frac{E}{2k_BT}}\,2\!\int_{0}^E\Delta_0\dd{\Delta_0} \nonumber
+    \\
+    &=\frac{\pi\gamma_\alpha^2\omega}{\rho v_\alpha^3}P_0\tanh\pqty{\frac{\hbar\omega}{2k_BT}}
+\end{align}
+This is the \textbf{inverse mean free path} of a scattered phonon of frequency $\omega$.
+\\
+The \textbf{Thermal Conductivity} $\kappa(T)$ is evaluated on the assumption that heat is carried by non-dispersive sound waves, and that scattering from TLS dominates (as previously stated). This results in
+\begin{equation}\label{k:1}
+    \kappa(T) = \frac13 \sum_\alpha \int_0^\infty C_\alpha(\omega)v_\alpha l_\alpha\dd{\omega}
+\end{equation}
+The \textbf{heat capacity per phonon} $C_\alpha(\omega)$ is given through the usual Debye model calculation before the integration over $\omega$:
+\begin{align}\label{C_a}
+    C_\alpha(\omega) &= \pqty{\pdv{U_\alpha(\omega)}{T}_V} = \pdv{T}(\frac{\hbar\omega g(\omega)}{e^{\frac{\hbar\omega}{k_BT}}-1}) = \frac{\hbar\omega^3}{2\pi v_\alpha^3} \pdv{T}(\frac{1}{e^{\frac{\hbar\omega}{k_BT}}-1})
+    \\
+    &= -\frac{\hbar}{2\pi^2 v_\alpha^3}\,\frac{\omega^3}{\pqty{e^{\frac{\hbar\omega}{k_BT}}-1}^2}\pqty{-\frac{\hbar\omega}{k_BT^2}}e^{\frac{\hbar\omega}{k_BT}} = \frac{\hbar^2e^{\frac{\hbar\omega}{k_BT}}}{2\pi^2 v_\alpha^3 k_BT^2}\,\frac{\omega^4}{\pqty{e^{\frac{\hbar\omega}{k_BT}}-1}^2}
+\end{align}
+Plugging \eqref{C_a} in \eqref{k:1} gives
+\begin{equation} \label{k:2}
+    \kappa(T) = \frac{\hbar^2\rho}{6\pi^3 k_BT^2} \pqty{\sum_\alpha\frac{v_\alpha}{P_0\gamma_\alpha^2}} \int_0^\infty \frac{\omega^3 e^{\frac{\hbar\omega}{k_BT}}\coth\pqty{\frac{\hbar\omega}{2k_BT}}}{\pqty{e^{\frac{\hbar\omega}{k_BT}}-1}^2}\dd{\omega}
+\end{equation}
+We solve this integral by first turning the integrand into an equivalent sum (converging to the integrand)
+\begin{align}\label{sum:1}
+    & \frac{1}{e^x-1} = \frac{e^{-x}}{1-e^{-x}} = e^{-x} \sum_{n=0}^\infty e^{-nx} = \sum_{n=0}^\infty e^{-(n+1)x} \nonumber
+    \\
+    \Rightarrow\quad & \dv*{\pqty{\frac{1}{e^x-1}}}{x} = \dv*{\pqty{\sum_{n=0}^\infty e^{-(n+1)x}}}{x} \nonumber
+    \\
+    \Rightarrow\quad & -\frac{e^x}{\pqty{e^x-1}^2} = -\sum_{n=1}^\infty (n+1) e^{-(n+1)x} = -\sum_{n=0}^\infty (n+2) e^{-(n+2)x} \nonumber
+    \\
+    \Rightarrow\quad & \dv*{\pqty{\frac{1}{e^x-1}}}{x} = \dv*{\pqty{-\sum_{n=0}^\infty (n+2) e^{-(n+2)x}}}{x} \nonumber
+    \\
+    \Rightarrow\quad & \frac{e^x\pqty{e^x+1}}{\pqty{e^x-1}^3} = \sum_{n=1}^\infty (n+2)^2 e^{-(n+2)x} = \sum_{n=0}^\infty (n+1)^2 e^{-(n+1)x} \nonumber
+    \\
+    \Rightarrow\quad & \frac{e^x \coth\pqty{\frac{x}{2}}}{\pqty{e^x-1}^2} = \frac{e^x (e^x+1)}{\pqty{e^x-1}^3} = \sum_{n=0}^\infty (n+1)^2\,e^{-(n+1)x}
+\end{align}
+Plugging the last equality into eq.\eqref{k:2}, the integral becomes
+\begin{equation}
+    \kappa(T) = \frac{\hbar^2\rho}{6\pi^3 k_BT^2} \pqty{\sum_\alpha\frac{v_\alpha}{P_0\gamma_\alpha^2}} \sum_{n=0}^\infty (n+1)^2 \int_0^\infty \omega^3 e^{-\frac{(n+1)\hbar\omega}{k_BT}} \dd{\omega}
+\end{equation}
+Substituting back $x=\frac{\hbar\omega}{k_BT}$ gives
+\begin{align}
+    \kappa(T) &= \frac{\hbar^2\rho}{6\pi^3 k_BT^2}\pqty{\frac{k_BT}{\hbar}}^4 \pqty{\sum_\alpha\frac{v_\alpha}{P_0\gamma_\alpha^2}} \sum_{n=1}^\infty n^2 \int_0^\infty x^3 e^{-nx} \dd{x}
+    \\
+    &= \frac{\hbar^2\rho}{6\pi^3 k_BT^2}\pqty{\frac{k_BT}{\hbar}}^4 \pqty{\sum_\alpha\frac{v_\alpha}{P_0\gamma_\alpha^2}} \sum_{n=1}^\infty \frac{6n^2}{n^4}
+    \\
+    &= \frac{\rho k_B^3}{6\pi\hbar^2}\pqty{\sum_\alpha\frac{v_\alpha}{P_0\gamma_\alpha^2}}T^2
+\end{align}
+\clearpage
+\subsection{Heat Capacity}
+The discussion is more convenient in terms of the energy and relaxation time, so we'll transform eq. \eqref{dist:func}
+\begin{align} \label{dist:ET}
+    & g(E,T_1)\dd{E}\dd{T_1} =|\hat{J}| f(\Delta,\Delta_0)\dd{\Delta}\dd{\Delta_0} = -\frac{\Delta_0 E}{2\Delta T_1}\,\frac{P_0}{\Delta_0}\dd{\Delta}\dd{\Delta_0} \nonumber
+    \\
+    \Rightarrow\quad & g(E,T_1) = -\frac{P_0}{2T_1\sqrt{1-\frac{T_{1,min}(E)}{T_1}}}
+\end{align}
+Where $|\hat{J}|$ is the Jacobian, obtained through \eqref{E}, \eqref{tau:f} and its definition
+\begin{equation} \label{J}
+    |\hat{J}| =
+    \begin{vmatrix}
+        \pdv{\Delta}{E} & \pdv{\Delta_0}{E} \\\\
+        \pdv{\Delta}{T_1} & \pdv{\Delta_0}{T_1}
+    \end{vmatrix} =
+    \begin{vmatrix}
+        \frac{E}{\Delta} & \frac{E}{\Delta_0} \\\\
+        0 & -\frac{\Delta_0}{2T_1}
+    \end{vmatrix} =
+    -\frac{E\Delta_0}{2\Delta T_1}
+\end{equation}
+$T_{1,min}(E)$ is the shortest relaxation time for states of energy $E$, defined by plugging $\Delta_0 = E$ in eq. \eqref{tau:f}, resulting in the following calculation
+\begin{equation}
+    g(E,T_1) = -\frac{P_0}{2T_1}\,\frac{E}{\Delta} = -\frac{P_0}{2T_1}\,\frac{E}{\sqrt{E^2-\Delta_0^2}} = -\frac{P_0}{2T_1}\,\frac{1}{\sqrt{1-\frac{\Delta_0^2}{E^2}}} = -\frac{P_0}{2T_1\sqrt{1-\frac{T_{1,min}}{T_1}}}
+\end{equation}
+The density of states is defined by integrating over all relaxation times up to the experiment's time scale $t_0$:
+\begin{equation}
+    N(E) = \int_{T_{1,min}}^{t_0} g(E,T_1)\dd{T_1} = -\frac{P_0}{2}\int_{T_{1,min}}^{t_0} \frac{\dd{T_1}}{T_1\sqrt{1-\frac{T_{1,min}}{T_1}}}
+\end{equation}
+Substituting $u=\sqrt{T_1-T_{1,min}}\,,\,u_m=\sqrt{t_0-T_{1,min}}$ gives
+\begin{equation}
+    N(E) = -\frac{P_0}{2} \int_0^{u_m} \frac{2u\dd{u}}{u\sqrt{u^2+T_{1,min}}}
+\end{equation}
+A second substitution is then $u=\sqrt{T_{1,min}}\tan{x},\ x_m=\arctan{\sqrt{\frac{u_m^2}{T_{1,min}}}}$, giving
+
+\begin{align}
+    N(E) &= -P_0\int_0^{x_m} \frac{\dd{x}}{\cos{x}} = -P_0 \naturallogarithm\abs{\tan{x}+\sec{x}}_0^{x_m} = -P_0 \naturallogarithm\abs{\tan{x_m}+\sqrt{\tan^2{x_m}+1}} \nonumber
+    \\
+    &= -P_0 \naturallogarithm\abs{\sqrt{\frac{t_0-T_{1,min}}{T_{1,min}}} + \sqrt{\frac{t_0}{T_{1,min}}}} = -P_0 \naturallogarithm\abs{\frac{\sqrt{t_0}+\sqrt{t_0-T_{1,min}}}{\sqrt{T_{1,min}}}} \nonumber
+    \\
+    &= -\frac{P_0}{2} \ln(\frac{t_0+2\sqrt{t_0^2-t_0T_{1,min}}+t_0-T_{1,min}}{T_{1,min}}) \label{N:full}
+\end{align}
+
+If the experiment's time scale is large enough, i.e. $t_0\gg T_{1,min}$, may approximate the root term as
+\begin{equation}
+    \sqrt{t_0^2-t_0T_{1,min}} = t_0\sqrt{1-\frac{T_{1,min}}{t_0}} \approx t_0\pqty{1-\frac{T_{1,min}}{2t_0}} = t_0 -\frac{T_{1,min}}{2}
+\end{equation}
+Plugging this into eq. \eqref{N:full} leaves us with
+\begin{equation}\label{N:fin}
+    N(E)\approx -\frac{P_0}{2}\ln\pqty{\frac{2t_0+2\pqty{t_0 -\frac{T_{1,min}}{2}}+T_{1,min}}{T_{1,min}}} = -\frac{P_0}{2} \ln{\pqty{\frac{4t_0}{T_{1,min}}}}
+\end{equation}
+The heat capacity is given by integrating over the density of states and the known thermodynamic expression for a TLS:
+\begin{align}\label{C:TLS}
+    \expval*{E} &= p(0)\cdot0+p(E)\cdot E = \frac{E\,e^{-\beta E}}{1+e^{-\beta E}} \nonumber
+    \\
+    C &= \pdv{\expval*{E}}{T} = -k_B\beta^2\pdv{\expval*{E}}{\beta} = -k_B\beta^2E\bqty{\frac{-E\,e^{-\beta E}\pqty{1+e^{-\beta E}} - e^{-\beta E}(-E)e^{-\beta E}}{\pqty{1+e^{-\beta E}}^2}} \nonumber
+    \\
+    &= k_B\beta^2E^2 \frac{e^{-\beta E}}{\pqty{1+e^{-\beta E}}^2} = k_B\beta^2E^2 \frac{1}{\pqty{e^{\frac{\beta E}{2}}+e^{-\frac{\beta E}{2}}}^2} =\frac{E^2}{4k_BT^2}\sech[2](\frac{E}{2k_BT})
+\end{align}
+The heat capacity is then given by
+\begin{equation}\label{C:i}
+    C(t_0) = \int_0^\infty N(E)\frac{E^2}{4k_BT^2}\sech[2](\frac{E}{2k_BT})\dd{E} = \frac12P\ln{\pqty{\frac{4t_0}{T_{1,min}}}}\int_0^\infty \frac{E^2}{4k_BT^2}\sech[2](\frac{E}{2k_BT})\dd{E}
+\end{equation}
+Substituting $x=\frac{E}{2k_BT}$, the integral is
+\begin{equation}
+    \int_0^\infty 2k_B^2Tx^2\sech[2](x)\dd{x} = 2k_B^2T\int_0^\infty \frac{4x^2e^{-2x}}{\pqty{1+2^{-2x}}^2}\dd{x}
+\end{equation}
+Similarly to the calculation of $\kappa(T)$, we rewrite the integrand as an equivalent infinite sum:
+\begin{align}
+    & \frac{1}{1+e^{-2x}} = \sum_{n=0}^\infty (-1)^n\, e^{-2nx} \nonumber
+    \\
+    \Rightarrow\quad & \dv{x}(\frac{1}{1+e^{-2x}}) = \dv{x}(\sum_{n=0}^\infty (-1)^n\, e^{-2nx}) \nonumber
+    \\
+    \Rightarrow\quad & \frac{2e^{-2x}}{\pqty{1+e^{-2x}}^2} = \sum_{n=1}^\infty (-1)^n\,(-2n)e^{-2nx} = 2\sum_{n=1}^\infty(-1)^{n-1}\,ne^{-2nx} \nonumber
+    \\
+    \Rightarrow\quad & \sech[2](x) = \frac{4e^{-2x}}{(1+e^{-2x})^2} = 4\sum_{n=1}^\infty(-1)^{n-1}\,ne^{-2nx}
+\end{align}
+Our integral is then
+\begin{align}
+    2k_B^2T\int_0^\infty \frac{4x^2e^{-2x}}{\pqty{1+2^{-2x}}^2}\dd{x} &= 8k_B^2T\sum_{n=1}^\infty (-1)^{n-1}n\int_0^\infty x^2e^{-2nx}\dd{x} \nonumber
+    \\
+    &= 2k_B^2T\sum_{n=1}^\infty \frac{(-1)^{n-1}}{n^2} = 2k_B^2T\,\eta(2)=\frac{\pi^2}{6}k_B^2T \label{C:int}
+\end{align}
+Where
+\begin{equation}\label{eta}
+    \eta(s)=\sum_{n=1}^\infty (-1)^{n-1}\,n^{-s} = (1-2^{1-s})\zeta(s)
+\end{equation}
+is \textbf{Dirichlet's Eta Function}, defined through $\zeta(s)$ - \textbf{Riemmann's Zeta Function}
+Plugging the result of the integral \eqref{C:int} in eq. \eqref{C:i} gives our final expression for the heat capacity:
+\begin{equation}\label{C:f}
+    C(t_0) = \frac{1}{12}\pi^2 Pk_B^2T\ln{\pqty{\frac{4t_0}{T_{1,min}}}}
+\end{equation}
+\clearpage
+\section{Response to External Fields}
+\subsection{Kramers Kronig Relations}
+In the electromagnetic case, the change in TLS level splitting is given by
+\begin{equation}\label{asym}
+    \delta E = 2\vb{p}\vdot\vb{F}\,\frac{\Delta}{E}
+\end{equation}
+The occupation of energy levels depends on $\Delta$, so the TLS is driven out of thermal equilibrium. In response, the system exchanges energy with the heat bath in order to relax back to equilibrium.
+\\
+Both the vectorial character of the polarization and field and the tensorial character of the susceptibility are neglected, since even this radically simplified case gives a good description of systems in low temperatures.
+\\\\
+The polarization caused by the TLS in response to the electric field, in the linear approximation (and neglecting the background polarization of the solid, which doesn't depend on the frequency nor temperature in our range of interest), is given by
+\begin{equation}\label{Pol}
+    \delta \vb{P} = \varepsilon_0\chi \vb{F}
+\end{equation}
+Where $\varepsilon_0$ is the vacuum permittivity. If the whole process is adiabatic ($\vb{F}$ changes slowly enough) then in the quasistatic limit of continuous equilibrium:
+\begin{equation}\label{Pol:QS}
+    \delta\vu{P} = \varepsilon_0\hat{\chi}\vb{F}
+\end{equation}
+With $\hat{\chi}$ being the sample's \textbf{static susceptibility}.
+\\
+Higher frequencies disturb the system's equilibrium and induces relaxation effects. We characterize them with the same phenomenological relaxation time $T_1$, which gives
+\begin{equation}\label{Pol:Rel}
+    -\pdv{(\delta \vb{P})}{t} = \frac{\delta \vb{P} - \delta\vu{P}}{T_1}
+\end{equation}
+Since $T_1$ is finite, a phase shift arises between the driving force and the response, which results in a \textbf{complex susceptibility} $\chi = \chi' + i\chi''$. Inserting \eqref{Pol} and \eqref{Pol:QS} into \eqref{Pol:Rel} with a periodic field $F = F_0e^{-i\omega t}$ gives
+\begin{align}
+    &i\omega\varepsilon_0 F_0e^{-i\omega t}\chi = \varepsilon_0 F_0e^{-i\omega t} \cdot \frac{\chi-\hat{\chi}}{T_1} \nonumber
+    \\
+    \Rightarrow\quad &\chi = \frac{\hat{\chi}}{1-i\omega T_1} \label{sus}
+\end{align}
+The real and imaginary parts are linked by the \textbf{Kramers-Kronig Relations}
+\begin{align}
+    \chi'(\omega) &= \frac1\pi \pv{\int_{-\infty}^\infty \frac{\chi''(\tilde{\omega})}{\tilde{\omega}-\omega}\dd{\tilde{\omega}}}
+    \\\nonumber\\
+    \chi''(\omega) &= -\frac1\pi \pv{\int_{-\infty}^\infty \frac{\chi'(\tilde{\omega})}{\tilde{\omega}-\omega}\dd{\tilde{\omega}}}
+\end{align}
+We need to consider all frequencies, and to do so we use the difference in occupation of the TLS, which in equilibrium is
+\begin{equation}\label{DN}
+    \Delta N(E,T) = N\tanh\pqty{\frac{E}{2k_BT}}
+\end{equation}
+We assume the TLS dipole moment is aligned either parallel or antiparallel to the electric field to further simplify the calculation. For parallel alignment we may write
+\begin{equation}
+    \delta P = \delta({\Delta N})_{p_\mathrm{eff}},\quad p_\mathrm{eff} = p \frac{\Delta}{E}.
+\end{equation}
+Equating this with eq.~\eqref{Pol:QS} gives
+\begin{align}
+    \hat{\chi} &= \frac{1}{\varepsilon_0} \pdv{(\delta \vb{P})}{F} = \frac{1}{\varepsilon_0} \pdv{(\delta \vb{P})}{(\Delta N)}\pdv{(\Delta N)}{E}\pdv{E}{\vb{F}} \nonumber
+    \\
+    &= \frac{1}{\varepsilon_0} p\frac{\Delta}{E}(-2N)\pdv{f}{E}2p\frac{\Delta}{E} = -\frac{4N}{\varepsilon_0} \pdv{f}{E}\pqty{p\frac{\Delta}{E}}^2 \label{chi}
+\end{align}
+Where we introduced the \textbf{Fermi Function}
+\begin{align}
+    f(E) &=\frac{1}{e^{\beta E}+1}\label{fermi}
+    \\
+    \pdv{f}{E} &= -\frac{1}{k_BT}\frac{e^{\beta E}}{(e^{\beta E}+1)^2} \nonumber
+    \\
+    &= -\frac{1}{4k_BT\cosh^2(\frac{E}{2k_BT})} = -\frac{1}{2N}\pdv{N}{E}
+\end{align}
+The \textbf{Dielectric Function} $\epsilon$ is connected to the dielectric susceptibility $\chi$ via the relation
+\begin{align}
+    &\epsilon = \epsilon' + i\epsilon'' = 1 + \chi = (1+\chi')+i\chi'' \label{eps}
+    \\
+    \Rightarrow\quad & \delta \epsilon = \chi = \frac{\hat{\chi}}{1-i\omega T_1} = -\frac{4N}{\varepsilon_0} \pdv{f}{E}\pqty{p \frac{\Delta}{E}}^2 \frac{1}{1-i\omega T_1}\label{del:eps}
+\end{align}
+In order to understand the definition of \eqref{del:eps}, we need to digress into a more fundamental discussion of linear dielectric response.
+\subsubsection{Linear Dielectric Response Theory}
+Taking the real and imaginary parts of eq.\eqref{eps} gives the variation of the dielectric function.
+\begin{equation}
+    \delta \epsilon' = - \frac{4Np^2}{\varepsilon_0}\pqty{\frac{\Delta}{E}}^2\,\pdv{f}{E}\,\frac{1}{1+(\omega T_1)^2}
+\end{equation}
+and the loss tangent (denoting $\epsilon'\equiv\varepsilon$)
+\begin{equation}
+    \tan{\delta} = \frac{\epsilon''}{\epsilon'} = - \frac{4Np^2}{\varepsilon_0\varepsilon}\pqty{\frac{\Delta}{E}}^2\,\pdv{f}{E}\,\frac{\omega T_1}{1+(\omega T_1)^2}
+\end{equation}
+Since the derivative of the fermi function is negative, both quantities are positive.
+\\
+In the acoustic case, the change in energy splitting is
+\begin{equation}
+    \delta E = 2\gamma\tilde{e}\frac{\Delta}{E}
+\end{equation}
+The "acoustic susceptibility" $S$ is usually called \textbf{Elastic Compliance}, and is given by
+\begin{equation}
+    \widetilde{S} = S_0 + S
+\end{equation}
+Where $S_0$ is the host material's compliance and $S$ is that of the TLS.
+\\\\
+The TLSs' strong coupling to phonons give rise to unique features in glass in addition to those exhibited by atoms interacting with photons and magnetic resonance. We simplify the electric field to be uniform and extend the phenomena to acoustic fields.
+\newpage
+\subsection{Weak Fields}
+In the case of a weak external field, we can ignore phase coherence. The \textbf{Acoustic Attenuation} is then:
+\begin{equation}
+    l_\alpha^{-1} = \pqty{\frac{\pi\gamma_\alpha^2\omega}{\rho v_\alpha^3}}P_0 \tanh\pqty{\frac{\hbar\omega}{2k_BT}}
+\end{equation}
+Replacing $\gamma_\alpha\to p,\quad \abs{A_s}^2 = \hbar\omega/(2\rho v_\alpha^2) \to \abs{A_\mathrm{el}}^2 = \hbar\omega/(2\varepsilon_0\varepsilon_r)$ gives the \textbf{Electric Attenuation Coefficient} (spatially averaged):
+\begin{equation}
+    \alpha = \pqty{\frac{\pi p^2\omega}{3c\varepsilon_0\varepsilon_r}}P_0\tanh\pqty{\frac{\hbar\omega}{2k_BT}}
+\end{equation}
+The change in the acoustic velocity is given by the K-K relation:
+\begin{equation}
+    \Delta v(\omega) = \frac1\pi \pv{\int_0^\infty \frac{v^2l^{-1}(\omega')}{\omega^2-\omega'^2} \dd{\omega'}} \Rightarrow v(T) - v(0) = \frac{P_0\gamma^2}{\rho v}\Re{\Psi\pqty{\frac12 + \frac{\hbar\omega}{2\pi ik_BT}} - \ln\pqty{\frac{\hbar\omega}{k_BT}}},
+\end{equation}
+where $\mathcal{P}$ represents \textbf{Cauchy's Principal Value} and $\Psi(z)\equiv \Gamma'(z)/\Gamma(z)$ is the \textbf{Digamma Function}.
+\\
+In most experiments we can take $\hbar\omega\ll k_BT$, which gives
+\begin{equation}
+    v(T)-v(T_0) = \frac{P_0\gamma^2}{\rho v}\ln\pqty{\frac{T}{T_0}}.
+\end{equation}
+The electric equivalent is
+\begin{equation}
+    \varepsilon_r(T) - \varepsilon_r(T_0) = \frac{2}{\varepsilon_0} p^2P_0\ln\pqty{\frac{T}{T_0}}
+\end{equation}
+\subsection{Strong Fields}
+For sufficiently strong fields, the TLSs' response depends on the coherence between the wells' eigenstates. For a spatially homogeneous electric field, the following solution applies:
+\\
+The response to perturbation is determined by the diagonal and off-diagonal dipole moments:
+\begin{equation}
+    p_1 = -p_2 = \mel{\psi_1}{qx}{\psi_1}\ ,\ p_{12} = p_{21} = \mel{\psi_1}{qx}{\psi_2}\ . \label{dipoles}
+\end{equation}
+Plugging the general solution
+\begin{equation}
+\Psi(r,t) = a_1(t)\psi_1(r)e^{-(i/\hbar) E_1t} + a_2(t)\psi_2(r)e^{-(i/\hbar) E_2t}
+\end{equation}
+into the time-dependent Schr\"{o}dinger's equation:
+\begin{align}
+    &\hbar
+    \begin{pmatrix}
+        \omega_1 a_1 e^{-i\omega_1t} \\
+        \omega_2 a_2 e^{-i\omega_2t}
+    \end{pmatrix} + 
+    \begin{pmatrix}
+        \mel{\psi_1}{\mathcal{H}_\mathrm{int}}{\psi_1} a_1 e^{-i\omega_1t} + \mel{\psi_1}{\mathcal{H}_\mathrm{int}}{\psi_2} a_2 e^{-i\omega_2t} \\
+        \mel{\psi_2}{\mathcal{H}_\mathrm{int}}{\psi_1} a_1 e^{-i\omega_1t} + \mel{\psi_2}{\mathcal{H}_\mathrm{int}}{\psi_2} a_2 e^{-i\omega_2t}
+    \end{pmatrix} = i\hbar
+    \begin{pmatrix}
+        \dot{a}_1 e^{-i\omega_1t} -i\omega_1a_1 e^{-i\omega_1t} \\
+        \dot{a}_2 e^{-i\omega_2t} -i\omega_2a_2 e^{-i\omega_2t}
+    \end{pmatrix} \nonumber
+    \\
+    \Rightarrow \quad &
+    \begin{cases}
+        \hbar\omega_1 a_1 + \mel{\psi_1}{\mathcal{H}_\mathrm{int}}{\psi_1} a_1 + \mel{\psi_1}{\mathcal{H}_\mathrm{int}}{\psi_2} a_2 e^{-i\omega_0t} = i\hbar \dot{a}_1 + \hbar\omega_1 a_1 \\
+        \hbar\omega_2 a_2 + \mel{\psi_2}{\mathcal{H}_\mathrm{int}}{\psi_2} a_2 + \mel{\psi_2}{\mathcal{H}_\mathrm{int}}{\psi_1} a_1 e^{i\omega_0t} = i\hbar \dot{a}_2 + \hbar\omega_2 a_2
+    \end{cases} \nonumber
+    \\
+    \Rightarrow \quad &
+    \begin{cases}
+        \dot{a}_1 = -\frac{\xi(t)}{i\hbar}(p_1a_1 + p_{12}e^{-i\omega_0t}a_2) \\
+        \dot{a}_2 = -\frac{\xi(t)}{i\hbar}(-p_2a_2 + p_{12}e^{i\omega_0t}a_1)
+    \end{cases}.
+\end{align}
+We used $\mathcal{H}_\mathrm{int} = -\xi(t)qx$, the dipole moments of \eqref{dipoles} and defined $\hbar\omega_1\equiv E_1, \hbar\omega_2\equiv E_2, \omega_0\equiv \omega_2-\omega_1$. Taking the symmetric well case for simplicity (i.e. $p_1=p_2=0$), we get:
+\begin{equation}
+    \dot{a}_1 = -\frac{\xi(t)p_{12}}{i\hbar}e^{-i\omega_0t}a_2\ ,\ 
+    \dot{a}_2 = -\frac{\xi(t)p_{12}}{i\hbar}e^{i\omega_0t}a_1\ .
+\end{equation}
+The time-independent dipole moment is given by
+\begin{align}
+    \expval*{p(t)} &= \cancel{p_1 (a_1 a_1^* - a_2 a_2^*)} + p_{12} [a_1 a_2^* e^{i\omega_0t } + a_2 a_1 ^*e^{-i\omega_0 t}] \equiv p_{12}u
+    \\
+    \Rightarrow \quad \dot{u} &= (\dot{a}_1a_2^* + a_1\dot{a}_2^* + i\omega_0a_1a_2^*)e^{i\omega_0t} + (\dot{a}_2a_1^* + a_2\dot{a}_1^* - i\omega_0a_2a_1)e^{-i\omega_0t} \nonumber
+    \\
+    &= -\frac{\xi(t)p_{12}}{i\hbar}[(|a_2|^2 - |a_1|^2) + (|a_1|^2 - |a_2|^2)] + i\omega_0 (a_1 a_2^* e^{i\omega_0 t} - a_2 a_1^* e^{-i\omega_0 t}) \nonumber
+    \\
+    &= i\omega_0 (a_1a_2^* e^{i\omega_0t} - a_2a_1^* e^{-i\omega_0t}) \equiv \omega_0v
+    \\
+    \Rightarrow \quad \dot{v} &= i\bqty{(\dot{a}_1a_2^* + a_1\dot{a}_2^* + i\omega_0 a_1 a_2^*) e^{i\omega_0t} - (\dot{a}_2a_1^* + a_2\dot{a}_1^* -i\omega_0a_2a_1^*)e^{-i\omega_0t}} \nonumber
+    \\
+    &= - \frac{\xi(t)p_{12}}{\hbar} \bqty{(|a_2|^2 - |a_1|^2) - (|a_1|^2 - |a_2|^2)} -\omega_0(a_1a_2^* e^{i\omega_0t} + a_2a_1^* e^{-i\omega_0t}) \nonumber
+    \\
+    w &\equiv |a_1|^2 - |a_2|^2 \Rightarrow \dot{v} = -\frac{2\xi(t)p_{12}}{\hbar}w - \omega_0u
+    \\
+    \Rightarrow \quad \dot{w} &= \dot{a}_1a_1^* + a_1\dot{a}_1^* - \dot{a}_2a_2^* - a_2\dot{a}_2^* = -\frac{\xi(t)p_{12}}{i\hbar}\pqty{a_2a_1^* e^{-i\omega_0t} - a_1a_2^* e^{i\omega_0t} - a_1a_2^* e^{i\omega_0t} + a_2a_1^* e^{-i\omega_0t}} \nonumber
+    \\
+    &= -\frac{2\xi(t)p_{12}}{\hbar} i(a_1a_2^*e^{i\omega_0t} - a_2a_1^*e^{-i\omega_0t}) = -\frac{2\xi(t)p_{12}}{\hbar}v
+\end{align}
+We can introduce phenomenological relaxation times:
+\begin{itemize}
+    \item $T_1$ - The relaxation time of the population difference $w$ back to the equilibrium value $w_0 = -\tanh[E/(2k_BT)]$.
+    \item $T_2$ - The relaxation time of the off-diagonal coherence terms $u,v$. Known as the dephasing/decoherence time and usually taken as $T_2 = 2T_1$.
+\end{itemize}
+The introduction of these times gives rise to the \textbf{Bloch Equations}:
+\begin{align}
+    \dot{u} &= -\frac{u}{T_2} + \omega_0v \label{Bloch:u}
+    \\
+    \dot{v} &= -\frac{v}{T_2} -\omega_0u + \frac{2\xi(t)p_{12}}{\hbar}w \label{Bloch:v}
+    \\
+    \dot{w} &= -\frac{(w-w_0)}{T_1} - \frac{2\xi(t)p_{12}}{\hbar}v \label{Bloch:w}
+\end{align}
+\subsubsection{Steady State Solution}
+After transient effects governed by $T_1,T_2$ have fully decayed, we can solve for the system's steady state.
+When $\xi(t)=0$, only the population difference $w$ is nonzero. Therefore, the decoherence terms obey $u,v \propto \xi(t)^{n\ge1}$.
+Plugging this into eq.~\eqref{Bloch:w} gives a steady state population difference that's different than the average value:
+\begin{equation}
+    \frac{2p_{12}}{\hbar}\xi(t)v \propto \xi^2(t) \Rightarrow \bar{w} \neq w_0,
+\end{equation}
+where $\bar{w}=const$ is the steady state value.
+
+Plugging this into the density matrix's off-diagonal block:
+\begin{equation}
+    \dot{\rho} = \dot{u} + i\dot{v} = -\frac{u}{T_2} + w_0v -\frac{iv}{T_2} - iw_0u + \frac{2ip_{12}}{\hbar}\xi(t)\bar{w} = -\frac{\rho}{T_2} -iw_0\rho + \frac{2ip_{12}\xi(t)}{\hbar}\bar{w}.
+\end{equation}
+
+\end{document}

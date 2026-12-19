@@ -29,6 +29,16 @@
         ],
         "latex-workshop.view.pdf.internal.synctex.keybinding": "ctrl-click",
         "latex-workshop.intellisense.citation.label": "bibtex key",
+        "latex-workshop.intellisense.package.exclude": [
+            "subfigure",
+            "a4wide",
+            "pslatex",
+            "times",
+            "epsfig",
+            "psfig"
+        ],
+        "latex-workshop.intellisense.package.unusual": false,
+        "latex-workshop.intellisense.unimathsymbols.enabled": false,
         "latex-workshop.latex.clean.fileTypes": [
             "*.aux",
             "*.bbl",
@@ -42,7 +52,10 @@
             "*.toc"
         ],
         "[latex]": {
-            "editor.wordWrap": "on"
+            "editor.wordWrap": "on",
+            "editor.wordBasedSuggestions": "off",
+            "editor.suggest.localityBonus": true,
+            "editor.acceptSuggestionOnEnter": "off"
         },
         "files.exclude": {
             "**/*.aux": true,
@@ -134,6 +147,20 @@
                 "clear": true
             },
             "problemMatcher": []
+        },
+        {
+            "label": "Pull SGE Plots to Manuscripts",
+            "type": "shell",
+            "command": "bash -l -c 'set -euo pipefail; host=\"${input:sgeFiguresHost}\"; mat=\"${input:lossMaterial}\"; res=\"${input:lossResonator}\"; volt=\"${input:lossVoltage}\"; branch=\"${input:lossBranch}\"; dest=\"Manuscripts/${input:manuscriptTarget}/figures\"; if [ \"$volt\" = \"Comparisons\" ]; then pattern=\"$mat/$res/Comparisons/Plots\"; else pattern=\"$mat/$res/$volt/$branch/Plots\"; fi; dirs=$(ssh \"$host\" \"shopt -s nullglob; for d in \\$HOME/PhD/Loss/Outputs/$pattern; do [ -d \\\"\\$d\\\" ] && printf \\\"%s\\\\n\\\" \\\"\\${d#\\$HOME/PhD/Loss/Outputs/}\\\"; done\"); [ -n \"$dirs\" ] || { echo \"No matching plot directories found for: $pattern\"; exit 1; }; while IFS= read -r rel; do local_dir=\"$dest/$rel\"; mkdir -p \"$local_dir\"; echo \"Pulling $rel -> $local_dir\"; scp -q \"$host:~/PhD/Loss/Outputs/$rel/\"*.pdf \"$host:~/PhD/Loss/Outputs/$rel/\"*.png \"$local_dir/\" 2>/dev/null || true; done <<< \"$dirs\"'",
+            "options": {
+                "cwd": "${workspaceFolder:PhD-Root}"
+            },
+            "presentation": {
+                "reveal": "always",
+                "panel": "dedicated",
+                "clear": true
+            },
+            "problemMatcher": []
         }
     ],
     "inputs": [
@@ -174,7 +201,8 @@
                 {"label": "All Joint Runs (Joint/*)", "value": "Joint/*"},
                 {"label": "3V & 5V (Simultaneous)", "value": "{3V,5V}"},
                 {"label": "3V, 5V & Joint 3V+5V (Simultaneous)", "value": "{3V,5V,Joint/3V_5V}"},
-                {"label": "All Single & Joint (*)", "value": "{*,Joint/*}"}
+                {"label": "All Single & Joint (*)", "value": "{*,Joint/*}"},
+                {"label": "Comparisons (No Compute/Fit)", "value": "Comparisons"}
             ]
         },
         {
@@ -211,6 +239,22 @@
             "type": "promptString",
             "description": "Enter log path(s) or pattern (relative to root or absolute):",
             "default": "Loss/Logs/Al-Sapp/6789_MHz/{3V,5V,Joint/3V_5V}/Compute/S_loss_grid.log"
+        },
+        {
+            "id": "sgeFiguresHost",
+            "type": "promptString",
+            "description": "SSH host alias for SGE cluster:",
+            "default": "cluster-login"
+        },
+        {
+            "id": "manuscriptTarget",
+            "type": "pickString",
+            "description": "Target subfolder inside Manuscripts/:",
+            "default": "Paper_1",
+            "options": [
+                "Paper_1",
+                "Derivations"
+            ]
         }
     ]
 }
