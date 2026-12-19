@@ -29,7 +29,11 @@
         ],
         "latex-workshop.view.pdf.internal.synctex.keybinding": "ctrl-click",
         "latex-workshop.intellisense.citation.label": "bibtex key",
+        "latex-workshop.intellisense.package.dirs": [
+            "C:/Users/royp1/.vscode/latex-intellisense"
+        ],
         "latex-workshop.intellisense.package.exclude": [
+            "latex-l2tabu",
             "subfigure",
             "a4wide",
             "pslatex",
@@ -54,8 +58,7 @@
         "[latex]": {
             "editor.wordWrap": "on",
             "editor.wordBasedSuggestions": "off",
-            "editor.suggest.localityBonus": true,
-            "editor.acceptSuggestionOnEnter": "off"
+            "editor.suggest.localityBonus": true
         },
         "files.exclude": {
             "**/*.aux": true,
