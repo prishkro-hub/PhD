@@ -3,7 +3,7 @@
 # =============================================
 [active]
 material = "Al-Sapp"
-resonator = "6789_MHz"
+resonator = "6427_MHz"
 voltage = "5V"
 spatial_mode = "hfss_histogram"
 

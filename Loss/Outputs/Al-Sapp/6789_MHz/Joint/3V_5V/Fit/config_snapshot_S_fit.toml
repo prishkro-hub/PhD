@@ -62,8 +62,12 @@ g_max = 3.5
 pwr_min = -35.0
 pwr_max = -11.0
 fit_normalized_ratio = true
-sweep_min_VHz = 1.2e6
-use_empirical_tan_s0 = false
+sweep_min_VHz = 0.0
+use_empirical_tan_s0 = true
+low_pwr_norm_max = -60.0
+mem_frac_max = 0.15
+s_dom_frac_min = 0.30
+mem_sys_weight = 0.5
 # Safeguard floor & relative weight for per-power hybrid sigma
 sigma_min_floor = 1.5e-7
 f_rel = 0.05

@@ -51,10 +51,10 @@ log10_tan0 = -5.0574
 log10_tan_bg = -5.5285
 
 [tau_results.Al-Sapp.6789_MHz.Joint_3V_5V]
-p_tau_D = 21.5563
-log10_G1_MHz = -0.6204
-log10_tan0 = -5.0622
-log10_tan_bg = -5.5229
+p_tau_D = 20.6213
+log10_G1_MHz = -0.7957
+log10_tan0 = -5.0663
+log10_tan_bg = -5.5290
 
 [tau_results.Al-Sapp.6427_MHz.5V]
 p_tau_D = 60.1472
@@ -114,9 +114,7 @@ p_s_D = 547.3391
 log_10_GS_MHz = 3.2154
 A_val = 1.0081
 
-[s_tls_results.Al-Sapp.6789_MHz.3V_5V]
-
 [s_tls_results.Al-Sapp.6789_MHz.Joint_3V_5V]
-p_s_D = 354.0589
-log_10_GS_MHz = 3.3600
-A_val = 0.9554
+p_s_D = 252.7167
+log_10_GS_MHz = 3.0434
+A_val = 0.9778

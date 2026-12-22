@@ -227,7 +227,7 @@
                 {"label": "[Grid] Tau Grid", "value": "tau_loss_grid.log"},
                 {"label": "[Grid] S Grid", "value": "S_loss_grid.log"},
                 {"label": "[Compute] Tau Compute", "value": "Tau_Compute.log"},
-                {"label": "[Compute] S Compute", "value": "S_compute.log"},
+                {"label": "[Compute] S Compute", "value": "S_Compute.log"},
                 {"label": "[Compute] Bloch Benchmark", "value": "Bloch_Benchmark.log"},
                 {"label": "[Compute/Grid] All Compute Logs", "value": "*.log"},
                 {"label": "[Fit] Tau0 Fit", "value": "Tan0_Fit.log"},
