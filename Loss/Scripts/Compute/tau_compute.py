@@ -10,8 +10,11 @@ import pandas as pd
 # =====================================
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bloch_solver import (
+    RABI_COEFF,
+    V_COEFF,
     build_quadrature,
     compute_unit_loss_curve,
+    eval_unit_loss_curve_mode,
     load_spatial_nodes,
     resolve_f0_ghz,
 )
@@ -29,7 +32,7 @@ SPATIAL_MODE = cfg["spatial_mode"]
 slv_cfg = cfg["solver"]
 NN = float(slv_cfg["nn_cutoff"])
 N_QUAD = int(slv_cfg["n_quad"])
-N_GRAZ = int(slv_cfg.get("n_graz", 12))
+N_GRAZ = int(slv_cfg.get("n_graz", 16))
 
 F0_GHZ = resolve_f0_ghz(cfg)
 E0_RAD_NS = 2.0 * np.pi * F0_GHZ
@@ -125,7 +128,36 @@ if __name__ == "__main__":
             nn_val=NN,
         )
 
+        unit_loss_pure = eval_unit_loss_curve_mode(
+            1,
+            float(P_TAU_D),
+            float(G1_GHZ),
+            float(E0_RAD_NS),
+            eb_v,
+            eac_v,
+            QUAD["x_u_base"],
+            QUAD["w_u_base"],
+            QUAD["x_g_base"],
+            QUAD["w_g_base"],
+            QUAD["u_w"],
+            QUAD["y_w"],
+            QUAD["y_n"],
+            QUAD["sin_u"],
+            QUAD["cos_u"],
+            QUAD["sin2_u"],
+            float(NN),
+            float(np.sqrt(NN)),
+            RABI_COEFF,
+            V_COEFF,
+            SPATIAL["r_ac"],
+            SPATIAL["r_dc"],
+            SPATIAL["w_r"],
+            1.0,
+        )
+
         tau_loss = TAN0 * unit_loss
+        tau_loss_pure = TAN0 * unit_loss_pure
+        y_tau_mem = np.abs(tau_loss_pure - tau_loss)
         s_loss = loss_v - (tan_bg_v + tau_loss)
 
         df_v = pd.DataFrame({
@@ -135,6 +167,8 @@ if __name__ == "__main__":
             "dE_dt": eb_v,
             "y_exp": loss_v,
             "y_tau": tau_loss,
+            "y_tau_pure": tau_loss_pure,
+            "y_tau_mem": y_tau_mem,
             "y_S": s_loss,
             "V_bias": np.full(len(loss_v), v_bias, dtype=np.float64),
             "voltage": v_str,

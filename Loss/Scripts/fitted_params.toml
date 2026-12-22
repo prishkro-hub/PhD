@@ -117,6 +117,6 @@ A_val = 1.0081
 [s_tls_results.Al-Sapp.6789_MHz.3V_5V]
 
 [s_tls_results.Al-Sapp.6789_MHz.Joint_3V_5V]
-p_s_D = 239.4437
-log_10_GS_MHz = 3.5349
-A_val = 0.9615
+p_s_D = 354.0589
+log_10_GS_MHz = 3.3600
+A_val = 0.9554

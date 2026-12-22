@@ -425,13 +425,13 @@ def main():
                 vals = []
                 for tnu in target_nus:
                     j = (sub["bias_frequency"] - tnu).abs().idxmin()
-                    nu_v = float(sub.loc[j, "bias_frequency"])
+                    nu_v = float(sub.loc[j, "bias_frequency"]) # type: ignore
                     if abs(nu_v - tnu) / tnu > 0.25:
                         vals.append(f"{tnu*1e-3:4.0f}k:  n/a")
                         continue
                     k_g = int(np.argmin(np.abs(uniq_nu_g - nu_v)))
                     t0 = tan0_by_nu[k_g] if abs(uniq_nu_g[k_g] - nu_v) / max(nu_v, 1.0) < 0.05 else np.nan
-                    vals.append(f"{nu_v*1e-3:4.0f}k:{float(sub.loc[j, col]) / t0:+.2f}")
+                    vals.append(f"{nu_v*1e-3:4.0f}k:{float(sub.loc[j, col]) / t0:+.2f}") # type: ignore
                 print(f"    {p_sel:5.0f} dBm [{tag}] | " + " | ".join(vals), flush=True)
 
     # 6. 2-row (per voltage) x 4-column diagnostic plot

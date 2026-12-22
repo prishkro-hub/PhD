@@ -25,12 +25,13 @@ COMP_DIR = cfg["comp_dir"]
 INPUT_FILE = cfg["processed_csv"]
 OUTPUT_FILE = cfg["final_csv"]
 SPATIAL_MODE = cfg["spatial_mode"]
+NU_CUT = float(cfg.get("sweep_cut_VHz", 1650.0))
 
 # Solver config
 slv_cfg = cfg["solver"]
 NN = float(slv_cfg["nn_cutoff"])
 N_QUAD = int(slv_cfg["n_quad"])
-N_GRAZ = int(slv_cfg.get("n_graz", 12))
+N_GRAZ = int(slv_cfg.get("n_graz", 16))
 
 F0_GHZ = resolve_f0_ghz(cfg)
 E0_RAD_NS = 2.0 * np.pi * F0_GHZ
@@ -70,9 +71,13 @@ def get_a_scale(s_fit_dict, volt_str=None):
 
 
 def calc_tan_s0(Eb_array, A, B, C, D):
-    u0 = D / Eb_array
-    u1 = u0 * np.exp(2.0 * C)
-    return A * np.exp(B * 0.5 * (exp1(u0) - exp1(u1)))
+    out = np.zeros_like(Eb_array, dtype=np.float64)
+    pos = Eb_array > 0.0
+    if np.any(pos):
+        u0 = D / Eb_array[pos]
+        u1 = u0 * np.exp(2.0 * C)
+        out[pos] = A * np.exp(B * 0.5 * (exp1(u0) - exp1(u1)))
+    return out
 
 
 if __name__ == "__main__":

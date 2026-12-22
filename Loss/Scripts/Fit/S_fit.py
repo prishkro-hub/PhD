@@ -13,7 +13,7 @@ from scipy.interpolate import RegularGridInterpolator
 # 1. DIRECTORY & CONFIGURATION
 # =====================================
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from project_config import get_paths, snapshot_config
+from project_config import get_fitted_stage_params, get_paths, snapshot_config
 
 cfg = get_paths()
 IS_JOINT = cfg["is_joint"]
@@ -34,7 +34,7 @@ FIT_NORMALIZED_RATIO = s_cfg["fit_normalized_ratio"]
 USE_P_PRIOR = s_cfg["use_p_prior"]
 PRIOR_P_MEAN = s_cfg["prior_p_mean"]
 PRIOR_P_STD = s_cfg["prior_p_std"]
-USE_GAMMA1_PRIOR = False #s_cfg["use_gamma1_prior"]
+USE_GAMMA1_PRIOR = s_cfg["use_gamma1_prior"]
 PRIOR_LOG_K1_MEAN = s_cfg["prior_log_k1_mean"]
 PRIOR_LOG_K1_STD = s_cfg["prior_log_k1_std"]
 
@@ -70,21 +70,62 @@ VBIAS_FULL = (
     else np.full(len(LOSS_FULL), float(cfg["V_bias"]), dtype=np.float64)
 )
 
+Y_MEM_FULL = (
+    grid_archive["y_tau_mem"].astype(np.float64)
+    if "y_tau_mem" in grid_archive
+    else np.zeros_like(LOSS_FULL)
+)
+HAS_Y_MEM = ("y_tau_mem" in grid_archive) and bool(np.any(Y_MEM_FULL > 0.0))
+
+# Empirical per-(voltage, nu) unsaturated baseline from low-power points (eliminates tan_S0 envelope tilt)
+USE_EMPIRICAL_TAN_S0 = s_cfg.get("use_empirical_tan_s0", True)
+LOW_PWR_CUT = float(s_cfg.get("low_pwr_norm_max", -60.0))
+MEM_FRAC_MAX = float(s_cfg.get("mem_frac_max", 0.15))
+S_DOM_FRAC_MIN = float(s_cfg.get("s_dom_frac_min", 0.30))
+MEM_SYS_WEIGHT = float(s_cfg.get("mem_sys_weight", 0.5))
+
+TAN_S0_REF_FULL = TAN_S0_FULL.copy()
+if USE_EMPIRICAL_TAN_S0:
+    for v_tag in np.unique(VOLT_FULL):
+        mv = VOLT_FULL == v_tag
+        for f_nu in np.unique(NU_FULL[mv]):
+            mf = mv & np.isclose(NU_FULL, f_nu)
+            m_low = mf & (PWR_FULL <= LOW_PWR_CUT)
+            if np.any(m_low):
+                med = float(np.median(LOSS_FULL[m_low]))
+                if med > 0.0:
+                    TAN_S0_REF_FULL[mf] = med
+
+TAN0_TAU = 0.0
+if S_DOM_FRAC_MIN > 0.0:
+    tau_fit_ref = get_fitted_stage_params("tau_results")
+    TAN0_TAU = 10.0 ** float(tau_fit_ref["log10_tan0"])
+
+MEM_FRAC_FULL = Y_MEM_FULL / np.maximum(TAN_S0_REF_FULL, 1e-12)
+
 fit_mask = (
     (PWR_FULL >= PWR_MIN)
     & (PWR_FULL <= PWR_MAX)
     & ((VBIAS_FULL * NU_FULL) >= SWEEP_MIN_VHZ)
+    & (TAN_S0_REF_FULL > 0.0)
+    & (TAN_S0_REF_FULL >= S_DOM_FRAC_MIN * TAN0_TAU)
 )
+if HAS_Y_MEM and MEM_FRAC_MAX > 0.0:
+    fit_mask &= MEM_FRAC_FULL <= MEM_FRAC_MAX
+
 if not np.any(fit_mask):
     raise ValueError(
-        f"S_fit mask selected 0 points; check pwr=[{PWR_MIN}, {PWR_MAX}] and sweep_min_VHz={SWEEP_MIN_VHZ}."
+        f"S_fit mask selected 0 points; check pwr=[{PWR_MIN}, {PWR_MAX}], "
+        f"sweep_min_VHz={SWEEP_MIN_VHZ}, mem_frac_max={MEM_FRAC_MAX}, s_dom_frac_min={S_DOM_FRAC_MIN}."
     )
 
 LOSS_GRID = LOSS_GRID_FULL[:, :, fit_mask]
 LOSS_DATA = LOSS_FULL[fit_mask]
-TAN_S0_DATA = TAN_S0_FULL[fit_mask]
+TAN_S0_DATA = TAN_S0_REF_FULL[fit_mask]
+Y_MEM_DATA = Y_MEM_FULL[fit_mask]
 NORM_LOSS_DATA = LOSS_DATA / TAN_S0_DATA
 NU_DATA = NU_FULL[fit_mask]
+PWR_DATA = PWR_FULL[fit_mask]
 NPH_DATA = NPH_FULL[fit_mask]
 VOLT_DATA = VOLT_FULL[fit_mask]
 
@@ -95,7 +136,7 @@ N_DIM = (2 + len(ACTIVE_VOLTS)) if PER_VOLTAGE_A else 3
 # Dynamic sigma computed strictly within each (voltage, bias_frequency) slice
 SIGMA_RAW = np.zeros_like(LOSS_DATA)
 for v_tag in ACTIVE_VOLTS:
-    v_mask = (VOLT_DATA == v_tag)
+    v_mask = VOLT_DATA == v_tag
     for nu in np.unique(NU_DATA[v_mask]):
         m = v_mask & (NU_DATA == nu)
         order = np.argsort(NPH_DATA[m])
@@ -114,7 +155,8 @@ for v_tag in ACTIVE_VOLTS:
             local_sigma = s_cfg.get("sigma_single_fallback", 2.5e-7)
         SIGMA_RAW[m] = local_sigma
 
-SIGMA_NORM = SIGMA_RAW / np.maximum(TAN_S0_DATA, 1e-12)
+SIGMA_TOT = np.sqrt(SIGMA_RAW ** 2 + (MEM_SYS_WEIGHT * Y_MEM_DATA) ** 2)
+SIGMA_NORM = SIGMA_TOT / np.maximum(TAN_S0_DATA, 1e-12)
 
 LOSS_SPLINE = RegularGridInterpolator(
     (LOG_P_GRID, G_GRID),
@@ -125,7 +167,7 @@ LOSS_SPLINE = RegularGridInterpolator(
 )
 
 P_MIN, P_MAX = float(P_GRID[0]), float(P_GRID[-1])
-G_MIN, G_MAX = float(G_GRID[0]), min(float(G_GRID[-1]), 3.75)
+G_MIN, G_MAX = float(G_GRID[0]), float(G_GRID[-1])
 
 # =====================================
 # 3. MCMC LOG PROBABILITY
@@ -153,13 +195,13 @@ def log_probability(theta):
         chi2 = np.sum(((NORM_LOSS_DATA - model) / SIGMA_NORM) ** 2)
     else:
         model = a_vec * TAN_S0_DATA * unit_loss
-        chi2 = np.sum(((LOSS_DATA - model) / SIGMA_RAW) ** 2)
+        chi2 = np.sum(((LOSS_DATA - model) / SIGMA_TOT) ** 2)
 
     if not np.isfinite(chi2):
         return -np.inf
 
     log_prob = -0.5 * chi2
-    log_prob += -0.5 * np.sum(((a_vals - 1.0) / 0.05) ** 2)
+    log_prob += -0.5 * np.sum(((a_vals - 1.0) / 0.015) ** 2)
 
     if USE_P_PRIOR:
         log_prob += -0.5 * ((p_val - PRIOR_P_MEAN) / PRIOR_P_STD) ** 2
@@ -186,6 +228,22 @@ if __name__ == "__main__":
             f"Powers [{PWR_MIN:.0f}, {PWR_MAX:.0f}] dBm, N={len(LOSS_DATA)}/{len(LOSS_FULL)} ---",
             flush=True,
         )
+
+        print(
+            f"  Selection: sweep_min_VHz={SWEEP_MIN_VHZ:g} | empirical_tan_s0={USE_EMPIRICAL_TAN_S0} | "
+            f"has_y_mem={HAS_Y_MEM} (mem<= {MEM_FRAC_MAX:g}, sys_w={MEM_SYS_WEIGHT:g}, s_dom>={S_DOM_FRAC_MIN:g}*tan0)",
+            flush=True,
+        )
+        for v_tag in ACTIVE_VOLTS:
+            for f_nu in np.unique(NU_DATA[VOLT_DATA == v_tag]):
+                ms = (VOLT_DATA == v_tag) & np.isclose(NU_DATA, f_nu)
+                p_rng = (float(np.min(PWR_DATA[ms])), float(np.max(PWR_DATA[ms])))
+                max_mf = float(np.max(Y_MEM_DATA[ms] / np.maximum(TAN_S0_DATA[ms], 1e-12)))
+                print(
+                    f"    [{v_tag}] nu={f_nu*1e-3:6.1f} kHz | N={np.sum(ms):2d} | "
+                    f"P=[{p_rng[0]:.0f}..{p_rng[1]:.0f}] dBm | max mem/tanS0={max_mf:.3f}",
+                    flush=True,
+                )
 
         backend = emcee.backends.HDFBackend(str(BACKEND_FILE))
         backend.reset(N_WALKERS, N_DIM)

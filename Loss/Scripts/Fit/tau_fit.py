@@ -27,6 +27,8 @@ tau_cfg = cfg["tau"]
 # Set PER_VOLTAGE_BG=1 to give each voltage its own nuisance log_tan_bg (N_DIM = 3 + N_V).
 # Default (0 / False) shares log_tan_bg (N_DIM = 4), keeping full CSV compatibility with 4D analysis scripts.
 PER_VOLTAGE_BG = IS_JOINT and (os.environ.get("PER_VOLTAGE_BG", "0").strip() == "1")
+PASS2_SUBTRACT_S = os.environ.get("PASS2_SUBTRACT_S", "0").strip() == "1"
+PASS1_FINAL_CSV = Path(cfg["final_csv"])
 USE_LEGACY_GAUSSIAN_PRIORS = tau_cfg["use_gamma1_prior"]
 
 # MCMC Hyperparameters
@@ -39,6 +41,39 @@ N_BATCH = tau_cfg["n_batch"]
 # =====================================
 # 2. LOAD PRECOMPUTED GRID(S) & SPLINE(S)
 # =====================================
+def load_pass1_s_model(final_csv_path, volt_str, drive_arr, nu_arr):
+    if not final_csv_path.exists():
+        raise FileNotFoundError(
+            f"PASS2_SUBTRACT_S=1 requested, but Pass-1 S_compute output not found: {final_csv_path}"
+        )
+    df_s = pd.read_csv(final_csv_path)
+    df_s.columns = df_s.columns.str.strip()
+    if "voltage" in df_s.columns:
+        df_s = df_s[df_s["voltage"].astype(str) == volt_str]
+    if df_s.empty:
+        raise ValueError(f"No rows found for voltage='{volt_str}' in {final_csv_path}")
+
+    s_pwr = df_s["power"].to_numpy(dtype=np.float64)
+    s_nu = df_s["bias_frequency"].to_numpy(dtype=np.float64)
+    s_yS = df_s["y_S"].to_numpy(dtype=np.float64)
+
+    yS_matched = np.zeros_like(drive_arr, dtype=np.float64)
+    for k in range(len(drive_arr)):
+        f_nu = float(nu_arr[k])
+        if f_nu <= 0.0:
+            yS_matched[k] = 0.0
+            continue
+        mp = np.abs(s_pwr - drive_arr[k]) <= 0.25
+        mf = np.abs(s_nu - f_nu) <= max(0.05 * f_nu, 1e-6)
+        hits = np.where(mp & mf)[0]
+        if len(hits) == 0:
+            raise ValueError(
+                f"[{volt_str}] Pass-2 S-subtraction could not match "
+                f"(power={drive_arr[k]:.2f} dBm, nu={f_nu:g} Hz) in {final_csv_path}"
+            )
+        yS_matched[k] = float(np.median(s_yS[hits]))
+    return yS_matched
+
 def load_voltage_dataset(volt_str):
     v_cfg = get_paths(volt=volt_str)
     v_tau = v_cfg["tau"]
@@ -81,6 +116,13 @@ def load_voltage_dataset(volt_str):
     loss_data = loss_data_full[fit_mask]
     nu_data = nu_full[fit_mask]
     n_ph_data = n_ph_full[fit_mask]
+    drive_data = drive_full[fit_mask]
+
+    ys_sub_stats = None
+    if PASS2_SUBTRACT_S:
+        yS_sub = load_pass1_s_model(PASS1_FINAL_CSV, volt_str, drive_data, nu_data)
+        loss_data = loss_data - yS_sub
+        ys_sub_stats = (float(np.median(yS_sub)) * 1e6, float(np.max(yS_sub)) * 1e6)
 
     # Dynamic sigma computed strictly WITHIN this voltage's unique nu curves
     sigma_data = np.zeros_like(loss_data)
@@ -119,6 +161,7 @@ def load_voltage_dataset(volt_str):
         "g_min": float(g_grid[0]),
         "g_max": float(g_grid[-1]),
         "loss_data": loss_data,
+        "ys_sub_stats": ys_sub_stats,
         "sigma_data": sigma_data,
         "spline": spline,
         "bg_med": bg_med,
@@ -217,6 +260,9 @@ if __name__ == "__main__":
                 f"power in [{ds['pwr_min']}, {ds['pwr_max']}] dBm)",
                 flush=True,
             )
+            if ds["ys_sub_stats"] is not None:
+                med_s, max_s = ds["ys_sub_stats"]
+                print(f"       [PASS-2 S-SUB] Subtracted y_S from {PASS1_FINAL_CSV.name} (med={med_s:.3f}, max={max_s:.3f} ppm)", flush=True)
         print(
             f"  Total active points: {total_pts} | N_DIM={N_DIM} "
             f"({'per-voltage tan_bg' if PER_VOLTAGE_BG else 'shared tan_bg'}) | "

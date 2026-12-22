@@ -91,14 +91,14 @@ C_param = 6.0702
 log10_D_param = 6.2624
 
 [tan_s0_results.Al-Sapp.6789_MHz.Joint_3V_5V]
-log10_A_param_3V = -7.8318
-B_param_3V = 1.1109
-C_param_3V = 5.8402
-log10_D_param_3V = 6.5249
-log10_A_param_5V = -7.4347
-B_param_5V = 1.0133
-C_param_5V = 6.0958
-log10_D_param_5V = 6.5356
+log10_A_param_3V = -7.9549
+B_param_3V = 1.1562
+C_param_3V = 5.8320
+log10_D_param_3V = 6.4939
+log10_A_param_5V = -7.5088
+B_param_5V = 1.0361
+C_param_5V = 6.1155
+log10_D_param_5V = 6.4961
 
 # =============================================
 # 3. FITTED S-TLS SATURATION POSTERIOR MEDIANS
@@ -115,3 +115,8 @@ log_10_GS_MHz = 3.2154
 A_val = 1.0081
 
 [s_tls_results.Al-Sapp.6789_MHz.3V_5V]
+
+[s_tls_results.Al-Sapp.6789_MHz.Joint_3V_5V]
+p_s_D = 354.0589
+log_10_GS_MHz = 3.3600
+A_val = 0.9554

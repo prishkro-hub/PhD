@@ -99,6 +99,11 @@ def load_loss_data(filepath):
         if "V_bias" in df.columns
         else np.full(len(df), float(cfg["V_bias"]), dtype=np.float64)
     )
+    y_mem_data = (
+        df["y_tau_mem"].values.astype(np.float64)
+        if "y_tau_mem" in df.columns
+        else np.zeros(len(df), dtype=np.float64)
+    )
 
     # Keep all valid positive-sweep points; apply power/nu masks dynamically in S_fit.py
     valid_mask = (
@@ -116,6 +121,7 @@ def load_loss_data(filepath):
     nu_v = nu[valid_mask]
     volt_v = np.asarray(volt[valid_mask], dtype=str)
     vbias_v = v_bias[valid_mask]
+    y_mem_v = y_mem_data[valid_mask]
     eac_v = E_vac * np.sqrt(n_v)
 
     # Evaluate tan_S0 per voltage so 3V and 5V each use their own unsaturated envelope
@@ -125,7 +131,7 @@ def load_loss_data(filepath):
         A, B, C, D = get_tan_s0_abcd(s0_fit, v_tag)
         tan_s0_v[m] = calc_tan_s0(eb_v[m], A, B, C, D)
 
-    return pwr_v, eb_v, loss_v, eac_v, n_v, nu_v, tan_s0_v, volt_v, vbias_v
+    return pwr_v, eb_v, loss_v, eac_v, n_v, nu_v, tan_s0_v, volt_v, vbias_v, y_mem_v
 
 
 (
@@ -138,6 +144,7 @@ def load_loss_data(filepath):
     GLOBAL_TAN_S0,
     GLOBAL_VOLT,
     GLOBAL_VBIAS,
+    GLOBAL_Y_MEM,
 ) = load_loss_data(INPUT_FILE)
 
 
@@ -163,6 +170,41 @@ def compute_grid_point(task):
 # 4. MPI EXECUTION & ATOMIC CHECKPOINTS
 # =====================================
 if __name__ == "__main__":
+    if "--refresh-data" in sys.argv:
+        out_path = Path(OUTPUT_FILE)
+        if not out_path.exists():
+            raise FileNotFoundError(f"--refresh-data requested, but grid does not exist: {out_path}")
+
+        with np.load(out_path, allow_pickle=True) as old:
+            old_eb = old["dE_dt"].astype(np.float64)
+            old_eac = old["E_ac"].astype(np.float64)
+            old_volt = np.asarray(old["voltage"], dtype=str)
+            if (
+                len(old_eb) != len(GLOBAL_EB)
+                or not np.allclose(old_eb, GLOBAL_EB, rtol=1e-6, atol=1e-12)
+                or not np.allclose(old_eac, GLOBAL_E_AC, rtol=1e-6, atol=1e-12)
+                or not np.array_equal(old_volt, GLOBAL_VOLT)
+            ):
+                raise ValueError(
+                    "Coordinate mismatch between existing s_grid and processed_compute.csv; "
+                    "run a full S_loss_grid.py build instead of --refresh-data."
+                )
+            preserved = {k: old[k] for k in old.files}
+
+        preserved["loss_data"] = GLOBAL_LOSS
+        preserved["tan0_data"] = GLOBAL_TAN_S0
+        preserved["y_tau_mem"] = GLOBAL_Y_MEM
+
+        tmp_path = out_path.with_name(f"{out_path.stem}.refresh_{os.getpid()}.npz")
+        np.savez(tmp_path, **preserved)
+        os.replace(tmp_path, out_path)
+        print(
+            f"[REFRESH OK] Updated loss_data, tan0_data, y_tau_mem in {out_path} "
+            f"(N={len(GLOBAL_LOSS)}, 3D loss_grid preserved untouched).",
+            flush=True,
+        )
+        sys.exit(0)
+
     with MPIPool() as pool:
         if not pool.is_master():
             pool.wait()
