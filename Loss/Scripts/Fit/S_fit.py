@@ -34,7 +34,7 @@ FIT_NORMALIZED_RATIO = s_cfg["fit_normalized_ratio"]
 USE_P_PRIOR = s_cfg["use_p_prior"]
 PRIOR_P_MEAN = s_cfg["prior_p_mean"]
 PRIOR_P_STD = s_cfg["prior_p_std"]
-USE_GAMMA1_PRIOR = s_cfg["use_gamma1_prior"]
+USE_GAMMA1_PRIOR = False #s_cfg["use_gamma1_prior"]
 PRIOR_LOG_K1_MEAN = s_cfg["prior_log_k1_mean"]
 PRIOR_LOG_K1_STD = s_cfg["prior_log_k1_std"]
 
@@ -48,7 +48,7 @@ N_BATCH = s_cfg["n_batch"]
 # =====================================
 # 2. LOAD PRECOMPUTED GRID, MASK & SPLINE
 # =====================================
-grid_archive = np.load(GRID_FILE)
+grid_archive = np.load(GRID_FILE, allow_pickle=True)
 P_GRID = grid_archive["p_grid"]
 LOG_P_GRID = np.log10(P_GRID)
 G_GRID = grid_archive["g_grid"]
@@ -125,7 +125,7 @@ LOSS_SPLINE = RegularGridInterpolator(
 )
 
 P_MIN, P_MAX = float(P_GRID[0]), float(P_GRID[-1])
-G_MIN, G_MAX = float(G_GRID[0]), float(G_GRID[-1])
+G_MIN, G_MAX = float(G_GRID[0]), min(float(G_GRID[-1]), 3.75)
 
 # =====================================
 # 3. MCMC LOG PROBABILITY

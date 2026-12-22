@@ -41,7 +41,11 @@ def parse_args():
     p.add_argument("--p-min", type=float, default=-75.0, help="Minimum drive power (dBm) for tiered analysis (default: -75).")
     p.add_argument("--p-max", type=float, default=-11.0, help="Maximum drive power (dBm) for tiered analysis (default: -11).")
     p.add_argument("--p-step", type=float, default=5.0, help="Drive power increment (dBm) for curve selection (default: 5).")
-    p.add_argument("--skip-2x", action="store_true", help="Skip the 2x finer-dt convergence check when computing fresh.")
+    p.add_argument(
+        "--skip-clamp",
+        action="store_true",
+        help="Skip the non-inverting valley-clamp (mode=3) check when computing fresh.",
+    )
     p.add_argument(
         "--from-csv",
         action="store_true",
@@ -130,14 +134,14 @@ def compute_metrics(arr_a, arr_b, mask):
     }
 
 
-def print_power_tables(df_res, tiers, v_bias, sweep_cut, has_2x):
+def print_power_tables(df_res, tiers, v_bias, sweep_cut, has_clamp):
     power = df_res["power"].to_numpy()
     nu = df_res["bias_frequency"].to_numpy()
     n_ph = df_res["n_ph"].to_numpy()
     y_hyb = df_res["y_tau_hybrid"].to_numpy()
     y_pure = df_res["y_tau_pure_cn"].to_numpy()
     y_hyp1 = df_res["y_tau_dbl_hyp_1x"].to_numpy()
-    y_hyp2 = df_res["y_tau_dbl_hyp_2x"].to_numpy() if has_2x else None
+    y_clamp = df_res["y_tau_dbl_hyp_clamp"].to_numpy() if has_clamp else None
 
     tau_mask = (v_bias * nu) <= sweep_cut
     high_nu_mask = nu >= 1e4
@@ -166,15 +170,16 @@ def print_power_tables(df_res, tiers, v_bias, sweep_cut, has_2x):
                 f"{mh['min']:+8.4f} .. {mh['max']:+8.4f}   | {mh['pt_rel']:6.2f}%",
                 flush=True,
             )
-        if has_2x and y_hyp2 is not None:
-            m2 = compute_metrics(y_hyp2, y_hyp1, t_mask)
-            if m2 is not None:
-                print(
-                    f"{'  [2x-1x check]':<22s} | {'ALL nu':<8s} | {m2['n']:>4d} | "
-                    f"{'--':<18s} | {m2['rms']:.4f} / {m2['max_abs']:.4f}   | "
-                    f"{m2['min']:+8.4f} .. {m2['max']:+8.4f}   | {m2['pt_rel']:6.2f}%",
-                    flush=True,
-                )
+        if has_clamp and y_clamp is not None:
+            for w_name, w_mask in [("ALL nu", t_mask), ("TAU cut", t_mask & tau_mask)]:
+                mc = compute_metrics(y_clamp, y_hyp1, w_mask)
+                if mc is not None:
+                    print(
+                        f"{'  [clamp-1x]':<22s} | {w_name:<8s} | {mc['n']:>4d} | "
+                        f"{'--':<18s} | {mc['rms']:.4f} / {mc['max_abs']:.4f}   | "
+                        f"{mc['min']:+8.4f} .. {mc['max']:+8.4f}   | {mc['pt_rel']:6.2f}%",
+                        flush=True,
+                    )
         print("-" * len(header), flush=True)
 
     print("\n=== PER-POWER BREAKDOWN (~5 dBm STEPS) ===", flush=True)
@@ -216,6 +221,10 @@ def generate_tiered_plots(df_res, tiers, cfg, volt_tag, param_label, v_bias, E_m
     yS_hyb = df_res["y_S_hybrid"].to_numpy()
     yS_hyp = df_res["y_S_dbl_hyp_1x"].to_numpy()
 
+    has_clamp = "y_tau_dbl_hyp_clamp" in df_res.columns
+    y_clamp = df_res["y_tau_dbl_hyp_clamp"].to_numpy() if has_clamp else None
+    yS_clamp = df_res["y_S_dbl_hyp_clamp"].to_numpy() if has_clamp else None
+
     edot_cut_v_um_s = 2.0 * sweep_cut * E_mean * 1e-6
 
     # FIGURE 1: 3x3 Power-Tiered Curves
@@ -244,6 +253,11 @@ def generate_tiered_plots(df_res, tiers, cfg, volt_tag, param_label, v_bias, E_m
             ax_s.plot(x_edot, yS_hyb[m][ord_i] * 1e6, "--", color=c, lw=1.2, alpha=0.8)
             ax_s.plot(x_edot, yS_hyp[m][ord_i] * 1e6, "-", color=c, lw=2.0, label=f"{p_sel:.0f} dBm")
 
+            if has_clamp and y_clamp is not None and yS_clamp is not None:
+                ax_tau.plot(x_edot, y_clamp[m][ord_i] * 1e6, ":", color=c, lw=1.6, alpha=0.9)
+                ax_diff.plot(x_edot, (y_clamp[m][ord_i] - y_hyb[m][ord_i]) * 1e6, "-.", color=c, lw=1.4, alpha=0.9)
+                ax_s.plot(x_edot, yS_clamp[m][ord_i] * 1e6, ":", color=c, lw=1.6, alpha=0.9)
+
         for ax in (ax_tau, ax_diff, ax_s):
             ax.set_xscale("log")
             ax.axvline(edot_cut_v_um_s, color="dimgray", lw=1.1, ls="-.", alpha=0.75)
@@ -256,17 +270,12 @@ def generate_tiered_plots(df_res, tiers, cfg, volt_tag, param_label, v_bias, E_m
         ax_diff.set_ylabel(r"$\Delta y_\tau$ ($\times 10^6$)", fontsize=11)
         ax_s.set_ylabel(r"Recovered $y_S$ ($\times 10^6$)", fontsize=11)
 
-        ax_tau.legend(fontsize=8.5, ncol=2, loc="best", title="DblHyp (-) | Hyb (--)", title_fontsize=8)
-        ax_diff.legend(fontsize=8.5, ncol=2, loc="best", title="Hyp-Hyb (-) | Pure-Hyb (:)", title_fontsize=8)
-        ax_s.legend(fontsize=8.5, ncol=2, loc="upper left", title="DblHyp (-) | Hyb (--)", title_fontsize=8)
-
-        if row_idx == 0:
-            ax_tau.set_title(r"$\tau$-TLS Loss $y_\tau$", fontsize=13, fontweight="bold")
-            ax_diff.set_title(r"Solver Shift $\Delta y_\tau$ (dash-dot = $\tau$-fit cutoff)", fontsize=13, fontweight="bold")
-            ax_s.set_title(r"Subtracted $S$-TLS Loss ($y_S = y_{\mathrm{exp}} - y_{\mathrm{bg}} - y_\tau$)", fontsize=13, fontweight="bold")
-        if row_idx == 2:
-            for ax in (ax_tau, ax_diff, ax_s):
-                ax.set_xlabel(r"$\dot{E}_{\mathrm{DC}}$ [V/($\mu$m$\cdot$s)]", fontsize=12)
+        tau_leg = "DblHyp (-) | Hyb (--) | Clamp (:)" if has_clamp else "DblHyp (-) | Hyb (--)"
+        diff_leg = "Hyp (-) | Pure (:) | Clamp (-.)" if has_clamp else "Hyp-Hyb (-) | Pure-Hyb (:)"
+        s_leg = "DblHyp (-) | Hyb (--) | Clamp (:)" if has_clamp else "DblHyp (-) | Hyb (--)"
+        ax_tau.legend(fontsize=8.5, ncol=2, loc="best", title=tau_leg, title_fontsize=8)
+        ax_diff.legend(fontsize=8.5, ncol=2, loc="best", title=diff_leg, title_fontsize=8)
+        ax_s.legend(fontsize=8.5, ncol=2, loc="upper left", title=s_leg, title_fontsize=8)
 
     fig.suptitle(
         f"Power-Tiered Bloch Solver Benchmark (Domain-Split DblHyp) — {cfg['resonator']} {volt_tag} ({param_label})",
@@ -389,8 +398,8 @@ def main():
             raise FileNotFoundError(f"--from-csv requested, but {csv_out} does not exist.")
         df_res = pd.read_csv(csv_out)
         df_res.columns = df_res.columns.str.strip()
-        has_2x = "y_tau_dbl_hyp_2x" in df_res.columns
-        print(f"Loaded cached benchmark results from: {csv_out} (N={len(df_res)} pts, has_2x={has_2x})", flush=True)
+        has_clamp = "y_tau_dbl_hyp_clamp" in df_res.columns
+        print(f"Loaded cached benchmark results from: {csv_out} (N={len(df_res)} pts, has_clamp={has_clamp})", flush=True)
     else:
         nn_val = float(cfg["solver"]["nn_cutoff"])
         sqrt_nn = float(np.sqrt(nn_val))
@@ -427,8 +436,8 @@ def main():
             ("pure_cn", 1, 1.0, "Pure-CN (geom + Sz)"),
             ("dbl_hyp_1x", 2, 1.0, "Domain-Split DblHyp (1x)"),
         ]
-        if not args.skip_2x:
-            runs.append(("dbl_hyp_2x", 2, 0.5, "Domain-Split DblHyp (2x)"))
+        if not args.skip_clamp:
+            runs.append(("dbl_hyp_clamp", 3, 1.0, "Domain-Split DblHyp (clamp)"))
 
         def run_slice(m_id, sc, eb_s, eac_s):
             return eval_unit_loss_curve_mode(
@@ -479,8 +488,11 @@ def main():
         base_t = max(times["hybrid"], 1e-9)
         for key, _, _, label in runs:
             print(f"  {label:<28s}: {times[key]:8.2f} s  ({times[key] / base_t:6.2f}x vs Hybrid)", flush=True)
-        if "dbl_hyp_2x" in times:
-            print(f"  2x-refinement overhead (2x/1x): {times['dbl_hyp_2x'] / max(times['dbl_hyp_1x'], 1e-9):.2f}x", flush=True)
+        if "dbl_hyp_clamp" in times:
+            print(
+                f"  Clamp overhead (clamp/1x)   : {times['dbl_hyp_clamp'] / max(times['dbl_hyp_1x'], 1e-9):.2f}x",
+                flush=True,
+            )
 
         y_hyb = tan0 * unit_curves["hybrid"]
         y_pure = tan0 * unit_curves["pure_cn"]
@@ -499,11 +511,11 @@ def main():
             "y_S_pure_cn": y_exp - tan_bg - y_pure,
             "y_S_dbl_hyp_1x": y_exp - tan_bg - y_hyp1,
         }
-        has_2x = "dbl_hyp_2x" in unit_curves
-        if has_2x:
-            y_hyp2 = tan0 * unit_curves["dbl_hyp_2x"]
-            out_cols["y_tau_dbl_hyp_2x"] = y_hyp2
-            out_cols["y_S_dbl_hyp_2x"] = y_exp - tan_bg - y_hyp2
+        has_clamp = "dbl_hyp_clamp" in unit_curves
+        if has_clamp:
+            y_clamp = tan0 * unit_curves["dbl_hyp_clamp"]
+            out_cols["y_tau_dbl_hyp_clamp"] = y_clamp
+            out_cols["y_S_dbl_hyp_clamp"] = y_exp - tan_bg - y_clamp
 
         df_res = pd.DataFrame(out_cols)
         df_res.to_csv(csv_out, index=False)
@@ -517,7 +529,7 @@ def main():
         p_list = ", ".join(f"{p:.0f}" for p in t["snapped_powers"])
         print(f"  {t['name']:<19s}: [{p_list}] dBm", flush=True)
 
-    print_power_tables(df_res, tiers, v_bias, sweep_cut, has_2x)
+    print_power_tables(df_res, tiers, v_bias, sweep_cut, has_clamp)
 
     tiers_plot, profile_plot = generate_tiered_plots(
         df_res, tiers, cfg, volt_tag, param_label, v_bias, E_mean, sweep_cut, plots_dir

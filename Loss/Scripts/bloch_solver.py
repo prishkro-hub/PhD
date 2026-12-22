@@ -37,10 +37,10 @@ def resolve_f0_ghz(cfg, override_ghz=None):
     raise ValueError("Could not infer f0 in GHz from config/resonator name; pass override_ghz explicitly.")
 
 
-def build_quadrature(n_quad, n_graz=12):
+def build_quadrature(n_quad, n_graz=16):
     """
     Precomputes Gauss-Legendre nodes/weights on [-1, 1] and mapped [0, pi/2] / [0, 1] arrays.
-    Returns a dict ready to pass into compute_unit_loss_curve / compute_unit_loss_curve_mode.
+    Returns a dict ready to pass into compute_unit_loss_curve / eval_unit_loss_curve_mode.
     """
     x_leg, w_leg = leg.leggauss(int(n_quad))
     x_graz, w_graz = leg.leggauss(int(n_graz))
@@ -226,7 +226,7 @@ def LTI_cn_geom(Om, k1, v, NN_val, step_scale):
 
 
 # =====================================
-# 4. DOMAIN-SPLIT DOUBLE-HYP CN (MODE 2)
+# 4. DOMAIN-SPLIT DOUBLE-HYP CN (MODES 2 & 3)
 # =====================================
 @njit(fastmath=True, inline="always")
 def cn_step_hyp(y1, y2, y3, y4, det_old, Om_old, k1_old, det_new, Om_new, k1_new, dt):
@@ -315,7 +315,7 @@ def integrate_hyp_segment_cn(
 
 
 @njit(fastmath=True)
-def eval_sep_pair_cn(u, Om_y, k1_ghz, v_eff, E0, NN_val, step_scale):
+def eval_sep_pair_cn(u, Om_y, k1_ghz, v_eff, E0, NN_val, step_scale, clamp_valley=False):
     """
     Evaluates a separated hyperbolic double crossing for u in [0, u_split].
     Returns (0.5 * I_pair + wings) * v_l (same units as linear pi * Om_l^2).
@@ -352,9 +352,11 @@ def eval_sep_pair_cn(u, Om_y, k1_ghz, v_eff, E0, NN_val, step_scale):
             -De_high / v_eff, -De_low / v_eff, t_res_abs,
             Om_l, k1_l, v_eff, v_l, E0, Delta_0, 1.0, False, step_scale,
         )
+        if clamp_valley and y3_post1 < 0.0:
+            y3_post1 = 0.0
+
         F_low = antideriv_E(De_low, Delta_0)
-        decay_exp = (2.0 * k1_l / (E0 * v_eff)) * F_low
-        y3_pre2 = 1.0 + (y3_post1 - 1.0) * np.exp(-decay_exp)
+        y3_pre2 = 1.0 + (y3_post1 - 1.0) * np.exp(-(2.0 * k1_l / (E0 * v_eff)) * F_low)
 
         I2, _ = integrate_hyp_segment_cn(
             De_low / v_eff, De_high / v_eff, t_res_abs,
@@ -376,15 +378,50 @@ def eval_sep_pair_cn(u, Om_y, k1_ghz, v_eff, E0, NN_val, step_scale):
 
 
 @njit(fastmath=True)
-def eval_grazing_cn(Delta_0, Om_y, k1_ghz, v_eff, E0, NN_val, step_scale):
-    """
-    Continuous hyperbolic CN pass for Delta_0 in the grazing Airy zone [E0 - 4*dE_airy, E0 + 6*dE_airy]
-    (including Delta_0 > E0 off-resonant grazing TLSs).
-    Returns 0.5 * I_tot * v_eff + 0.5 * wing_pair so integration weight is (val / Delta_0) dDelta_0.
-    """
-    dE_airy = (v_eff * v_eff / (2.0 * E0)) ** (1.0 / 3.0)
+def eval_grazing_static(Delta_0, Om_y, k1_ghz, E0, x_st, w_st):
+    """Exact static (v -> 0) hyperbolic absorption integral over Delta in [0, +inf)."""
     Om_0 = Om_y * (Delta_0 / E0)
     k1_0 = k1_ghz * ((Delta_0 / E0) ** 2)
+    W_line = np.sqrt(0.25 * k1_0 * k1_0 + 0.5 * Om_0 * Om_0)
+    De_res = np.sqrt(max(E0 * E0 - Delta_0 * Delta_0, 0.0))
+    w_de = max(np.sqrt(2.0 * E0 * W_line), W_line, 1e-6)
+
+    th_min = np.arctan(-De_res / w_de)
+    th_max = 0.5 * np.pi - 1e-4
+    half_th = 0.5 * (th_max - th_min)
+    mid_th = 0.5 * (th_max + th_min)
+
+    acc = 0.0
+    for i in range(len(x_st)):
+        th = mid_th + half_th * x_st[i]
+        c_th = np.cos(th)
+        De = De_res + w_de * np.tan(th)
+        E = np.sqrt(De * De + Delta_0 * Delta_0)
+        det = E - E0
+        Om_e = Om_y * (Delta_0 / E)
+        k1_e = k1_0 * (E / E0)
+        val = (0.5 * k1_e * Om_e * Om_e) / (det * det + 0.25 * k1_e * k1_e + 0.5 * Om_e * Om_e)
+        acc += val * (w_de / (c_th * c_th)) * (half_th * w_st[i])
+    return acc
+
+
+@njit(fastmath=True)
+def eval_grazing_cn(Delta_0, Om_y, k1_ghz, v_eff, E0, NN_val, step_scale, x_st, w_st):
+    """
+    Continuous hyperbolic CN pass for Delta_0 in the grazing/broad-line Region 2
+    [E0 - 4*w_graz, E0 + min(8*w_graz, 0.8*E0)] (including Delta_0 > E0 off-resonant TLSs).
+    Returns 0.5 * I_tot * v_eff + 0.5 * wing_pair so integration weight is (val / Delta_0) dDelta_0.
+    """
+    Om_0 = Om_y * (Delta_0 / E0)
+    k1_0 = k1_ghz * ((Delta_0 / E0) ** 2)
+    W_line = np.sqrt(0.25 * k1_0 * k1_0 + 0.5 * Om_0 * Om_0)
+    w_de = max(np.sqrt(2.0 * E0 * W_line), W_line)
+
+    # Exact static guard for broad-line / low-sweep nodes inside Region 2
+    if v_eff <= 1e-3 * k1_0 * w_de:
+        return eval_grazing_static(Delta_0, Om_y, k1_ghz, E0, x_st, w_st)
+
+    dE_airy = (v_eff * v_eff / (2.0 * E0)) ** (1.0 / 3.0)
     scale = max(dE_airy, Om_0, 0.5 * k1_0)
     gap = abs(E0 - Delta_0)
 
@@ -468,6 +505,7 @@ def eval_unit_loss_curve_mode(
       mode = 0 -> Legacy Hybrid (tau_loss_grid.py)
       mode = 1 -> Single-Pass Pure CN (geometric stepping + Sz identity)
       mode = 2 -> Domain-Split Double-Hyp CN (production default; includes Delta_0 > E0 grazing tail)
+      mode = 3 -> Domain-Split Double-Hyp CN with non-inverting valley clamp (y3_post1 >= 0)
     """
     n_points = len(Eb_arr)
     total_loss = np.zeros(n_points)
@@ -476,6 +514,7 @@ def eval_unit_loss_curve_mode(
     n_quad_y = len(y_w)
     n_radii = len(r_ac_nodes)
     inv_nn_val = 1.0 / nn_val
+    clamp_valley = (mode == 3)
 
     for i in prange(n_points):
         Om_base = rabi_c * p_val * E_ac[i]
@@ -495,7 +534,7 @@ def eval_unit_loss_curve_mode(
 
             local_sum = 0.0
 
-            if mode == 2:
+            if mode == 2 or mode == 3:
                 # Outer loop over dipole projection y = |cos(theta)| so domain split u_split(y) is exact
                 for yi in range(n_quad_y):
                     y_val = y_n[yi]
@@ -507,8 +546,11 @@ def eval_unit_loss_curve_mode(
                     else:
                         dE_airy = 0.0
 
-                    if dE_airy > 0.05 * k1_ghz:
-                        gap_split = min(4.0 * dE_airy, 0.4 * E0_rad_ns)
+                    w_line = np.sqrt(0.25 * k1_ghz * k1_ghz + 0.5 * Om_y * Om_y)
+                    w_graz = max(dE_airy, w_line)
+
+                    if (dE_airy > 0.05 * k1_ghz) or (w_line > 0.001 * E0_rad_ns):
+                        gap_split = min(4.0 * w_graz, 0.4 * E0_rad_ns)
                         D0_split = E0_rad_ns - gap_split
                         u_split = np.arcsin(D0_split / E0_rad_ns)
                         do_grazing = True
@@ -522,17 +564,21 @@ def eval_unit_loss_curve_mode(
                     half_u = 0.5 * u_split
                     for ui in range(n_quad_u):
                         u = half_u * (x_u_base[ui] + 1.0)
-                        val = eval_sep_pair_cn(u, Om_y, k1_ghz, v_eff, E0_rad_ns, nn_val, step_scale)
+                        val = eval_sep_pair_cn(
+                            u, Om_y, k1_ghz, v_eff, E0_rad_ns, nn_val, step_scale, clamp_valley
+                        )
                         int_u += (val / np.sin(u)) * (half_u * w_u_base[ui])
 
-                    # Region 2: Delta_0 in [D0_split, E0 + 6*dE_airy] (grazing Airy peak incl. Delta_0 > E0)
+                    # Region 2: Delta_0 in [D0_split, E0 + min(8*w_graz, 0.8*E0)] (Airy + broad-line tail)
                     if do_grazing:
-                        D0_hi = E0_rad_ns + 6.0 * dE_airy
+                        D0_hi = E0_rad_ns + min(8.0 * w_graz, 0.8 * E0_rad_ns)
                         half_d = 0.5 * (D0_hi - D0_split)
                         mid_d = 0.5 * (D0_hi + D0_split)
                         for gi in range(n_graz):
                             D0 = mid_d + half_d * x_g_base[gi]
-                            val_eff = eval_grazing_cn(D0, Om_y, k1_ghz, v_eff, E0_rad_ns, nn_val, step_scale)
+                            val_eff = eval_grazing_cn(
+                                D0, Om_y, k1_ghz, v_eff, E0_rad_ns, nn_val, step_scale, x_g_base, w_g_base
+                            )
                             int_u += (val_eff / D0) * (half_d * w_g_base[gi])
 
                     local_sum += int_u * y_w[yi]
@@ -595,11 +641,12 @@ def eval_unit_loss_curve_mode(
 
 
 def compute_unit_loss_curve(
-    p_val, k1_ghz, E0_rad_ns, Eb_arr, E_ac, quad, spatial, nn_val=20.0, step_scale=1.0
+    p_val, k1_ghz, E0_rad_ns, Eb_arr, E_ac, quad, spatial, nn_val=20.0, step_scale=1.0, clamp_valley=False
 ):
     """Production entry point for all grid and compute scripts (Domain-Split Double-Hyp CN)."""
+    mode = 3 if clamp_valley else 2
     return eval_unit_loss_curve_mode(
-        2,
+        mode,
         float(p_val),
         float(k1_ghz),
         float(E0_rad_ns),

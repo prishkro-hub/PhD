@@ -43,7 +43,7 @@ slv_cfg = cfg["solver"]
 N_GRID = int(slv_cfg["n_grid"])
 NN = float(slv_cfg["nn_cutoff"])
 N_QUAD = int(slv_cfg["n_quad"])
-N_GRAZ = int(slv_cfg.get("n_graz", 12))
+N_GRAZ = int(slv_cfg.get("n_graz", 16))
 
 F0_GHZ = resolve_f0_ghz(cfg)
 E0_RAD_NS = 2.0 * np.pi * F0_GHZ
@@ -105,8 +105,8 @@ def load_loss_data(filepath):
         np.isfinite(n_data)
         & np.isfinite(loss_data)
         & np.isfinite(dE_dt)
-        & (n_data > 0)
-        & (dE_dt > 0)
+        & (n_data > 0) # type: ignore
+        & (dE_dt > 0) # type: ignore
     )
 
     pwr_v = pwr_data[valid_mask]
@@ -114,7 +114,7 @@ def load_loss_data(filepath):
     loss_v = loss_data[valid_mask]
     n_v = n_data[valid_mask]
     nu_v = nu[valid_mask]
-    volt_v = volt[valid_mask].astype(str)
+    volt_v = np.asarray(volt[valid_mask], dtype=str)
     vbias_v = v_bias[valid_mask]
     eac_v = E_vac * np.sqrt(n_v)
 
@@ -206,9 +206,9 @@ if __name__ == "__main__":
 
         for b_start in range(0, total_evals, batch_size):
             batch_tasks = tasks[b_start : b_start + batch_size]
-            batch_results = list(pool.map(compute_grid_point, batch_tasks))
+            batch_results = list(pool.map(compute_grid_point, batch_tasks)) # type: ignore
 
-            for i, j, unit_curve in batch_results:
+            for i, j, unit_curve in batch_results: # type: ignore
                 loss_grid_matrix[i, j, :] = unit_curve
 
             completed += len(batch_results)
