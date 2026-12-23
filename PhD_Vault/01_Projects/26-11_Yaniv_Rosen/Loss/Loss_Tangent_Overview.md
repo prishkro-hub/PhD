@@ -14,7 +14,8 @@ status: active
 
 ## Parameter Grid & Notes
 - **Frequencies (4):** `f1`, `f2`, `f3`, `f4`
-- **Voltages (2–3 per frequency):** `V1`, `V2`, (`V3`)
+- **Active Voltages / Modes:** `3V`, `5V`, `Joint (3V + 5V)`, optional `10V` *(future: `Joint (3V + 5V + 10V)`)*
+- **Fitting Protocol:** 2-pass (`Pass 1` full sweep → `Pass 2` with `subtract_S`, refreshed S-grid, and Pass 1 vs. Pass 2 `log_prob`/RMSE comparison)
 - **Code / Data Location:** `../../Loss/`
 - **Process-Wide Observations:** 
 
@@ -29,41 +30,72 @@ sort by heading
 sort by priority
 ```
 
-## All Queued Tasks in Loss Tangent
-```tasks
-status.type is TODO
-path includes 01_Projects/26-11_Yaniv_Rosen/Loss
-group by folder
-group by filename
-sort by due
-sort by priority
-```
-
-## Pending Fits Across All Materials
+## Pending Fits — Single Voltage (Pass 1)
 ```tasks
 status.type is TODO
 path includes 01_Projects/26-11_Yaniv_Rosen/Loss
 tag includes #step/fit
-group by folder
+tag includes #pass/1
+tag does not include #joint
 group by filename
 sort by heading
 ```
 
-## Pending Validation & Parameter Logging
+## Pending Fits — Single Voltage (Pass 2: `subtract_S`)
+```tasks
+status.type is TODO
+path includes 01_Projects/26-11_Yaniv_Rosen/Loss
+tag includes #step/fit
+tag includes #pass/2
+tag does not include #joint
+group by filename
+sort by heading
+```
+
+## Pending Joint Runs (3V+5V / Multi-Voltage)
+```tasks
+status.type is TODO
+path includes 01_Projects/26-11_Yaniv_Rosen/Loss
+tag includes #joint
+(tag includes #step/fit) OR (tag includes #step/grid) OR (tag includes #step/compute)
+group by filename
+sort by heading
+```
+
+## Pending Pass 1 vs. Pass 2 Comparisons
+```tasks
+status.type is TODO
+path includes 01_Projects/26-11_Yaniv_Rosen/Loss
+(tag includes #step/validate/compare) OR (tag includes #step/log/compare)
+group by filename
+sort by heading
+```
+
+## Pending Per-Pass Validation & Parameter Logging
 ```tasks
 status.type is TODO
 path includes 01_Projects/26-11_Yaniv_Rosen/Loss
 (tag includes #step/validate) OR (tag includes #step/log)
-group by folder
+tag does not include #step/validate/compare
+tag does not include #step/log/compare
 group by filename
 sort by heading
+```
+
+## All Queued Tasks in Loss Tangent
+```tasks
+status.type is TODO
+path includes 01_Projects/26-11_Yaniv_Rosen/Loss
+group by filename
+sort by heading
+sort by due
+sort by priority
 ```
 
 ## Recently Completed Tasks
 ```tasks
 done
 path includes 01_Projects/26-11_Yaniv_Rosen/Loss
-group by folder
 group by filename
 sort by done reverse
 limit 15
