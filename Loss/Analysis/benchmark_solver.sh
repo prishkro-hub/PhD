@@ -30,7 +30,7 @@ export OPENBLAS_CORETYPE=Haswell
 # 5. Define Specific Output Log
 LOG_FILE="${LOGS}/Bloch_Benchmark.log"
 
-echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (THREADS=$NUMBA_NUM_THREADS) ---" > "$LOG_FILE"
+echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${ROUTE_TAG} | ${PASS_TAG} | THREADS=$NUMBA_NUM_THREADS) ---" > "$LOG_FILE"
 echo "Target Logs: ${LOGS} | Target Outputs: ${OUTPUTS}" >> "$LOG_FILE"
 
 # 6. Execute (forwards optional PARAMS_FROM env var and any CLI flags)
@@ -39,6 +39,6 @@ if [ -n "${PARAMS_FROM:-}" ]; then
     EXTRA_ARGS+=(--params-from "${PARAMS_FROM}")
 fi
 
-python -u Loss/Analysis/loss_benchmark.py "${EXTRA_ARGS[@]}" "$@" >> "$LOG_FILE" 2>&1
+python -u Loss/Analysis/benchmark_solver.py "${EXTRA_ARGS[@]}" "$@" >> "$LOG_FILE" 2>&1
 
 echo "--- JOB FINISHED AT $(date) ---" >> "$LOG_FILE"

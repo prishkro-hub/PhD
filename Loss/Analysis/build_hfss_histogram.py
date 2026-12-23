@@ -1,18 +1,22 @@
-import sys
 import argparse
-import numpy as np
+import sys
 from pathlib import Path
+
+import numpy as np
 
 # ===========================================
 # 1. DIRECTORY & CONFIGURATION
 # ===========================================
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "Scripts"
+if not (SCRIPTS_DIR / "project_config.py").exists():
+    SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 from project_config import get_paths
 
 HBAR = 1.054571817e-34
 EPS0 = 8.854187812e-12
 NUM_BINS = 100
+
 
 def build_field_histogram(mat=None, res=None, num_bins=NUM_BINS):
     kwargs = {}
@@ -23,8 +27,8 @@ def build_field_histogram(mat=None, res=None, num_bins=NUM_BINS):
 
     cfg = get_paths(**kwargs)
     spec = cfg["spec"]
-
-    res_dir = cfg["data_dir"].parent
+    # Always resolve resonator root from spatial_npz (safe in Single, Joint, and Hybrid modes)
+    res_dir = Path(cfg["spatial_npz"]).parent
 
     f0_hz = float(spec["f0_GHz"]) * 1e9
     ls_um = float(spec["LS_um"])
@@ -44,33 +48,32 @@ def build_field_histogram(mat=None, res=None, num_bins=NUM_BINS):
             raise FileNotFoundError(f"Missing HFSS field file: {path}")
         return np.loadtxt(path, skiprows=2)[:, 3]
 
-
     # --- GET FIELD FIGURES ---
-    # 1. Metal-Subtrate (MS)
+    # 1. Metal-Substrate (MS)
     Es_MS = load_fld("MS.fld")
     Es_MS = Es_MS[Es_MS != 0]
-    Es_MSenergy = 0.5 * 11.0 * EPS0 * Es_MS**2
+    Es_MSenergy = 0.5 * 11.0 * EPS0 * Es_MS ** 2
 
     # 2. Metal-Air Top (MAt)
     Es_MAt = load_fld("MAt.fld") / 10.0
     Es_MAt = Es_MAt[Es_MAt != 0]
-    Es_MAtenergy = 0.5 * 10 * EPS0 * Es_MAt**2
+    Es_MAtenergy = 0.5 * 10.0 * EPS0 * Es_MAt ** 2
 
     # 3. Metal-Air Side (MAs)
     Es_MAs = load_fld("MAs.fld") / 10.0
     Es_MAs = Es_MAs[Es_MAs != 0]
-    Es_MAsenergy = 0.5 * 10 * EPS0 * Es_MAs**2
+    Es_MAsenergy = 0.5 * 10.0 * EPS0 * Es_MAs ** 2
 
-    # 4. Subtrate-Air (SA)
+    # 4. Substrate-Air (SA)
     Es_SA_perp_raw = load_fld("SA_perp.fld")
     Es_SA_para_raw = load_fld("SA_para.fld")
     if Es_SA_perp_raw.shape != Es_SA_para_raw.shape:
         raise ValueError(
             f"SA_perp ({Es_SA_perp_raw.shape}) and SA_para ({Es_SA_para_raw.shape}) lengths do not match."
         )
-    Es_SA_mag = np.sqrt(Es_SA_para_raw**2 + Es_SA_perp_raw**2)
+    Es_SA_mag = np.sqrt(Es_SA_para_raw ** 2 + Es_SA_perp_raw ** 2)
     Es_SA_mag = Es_SA_mag[Es_SA_mag != 0]
-    Es_SA_energy = 0.5 * 11 * EPS0 * Es_SA_mag**2
+    Es_SA_energy = 0.5 * 11.0 * EPS0 * Es_SA_mag ** 2
 
     # 5. Concatenate all interfaces together
     Es_total = np.concatenate((Es_MS, Es_MAt, Es_MAs, Es_SA_mag))
@@ -81,16 +84,14 @@ def build_field_histogram(mat=None, res=None, num_bins=NUM_BINS):
     E_k = 0.5 * (bin_edges[:-1] + bin_edges[1:])
     W_k = counts / np.sum(counts)
 
-    # Isolate populated bins to lighten integration load
     valid_bins = W_k > 0
     E_k_active = E_k[valid_bins]
     W_k_active = W_k[valid_bins]
 
     # 7. Calculate average and vacuum fields
-    E_mean = np.mean(np.abs(Es_total))
-    E_vac = v_1_ph * E_mean 
+    E_mean = float(np.mean(np.abs(Es_total)))
+    E_vac = float(v_1_ph * E_mean)
 
-    # --- SAVE BACK INTO RESONATOR DATA FOLDER ---
     out_path = res_dir / "hfss_spatial_data.npz"
     np.savez(
         out_path,
@@ -115,6 +116,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Build HFSS energy-weighted field histogram")
     parser.add_argument("--mat", type=str, default=None, help="Override active material (e.g. Al-Sapp)")
     parser.add_argument("--res", type=str, default=None, help="Override active resonator (e.g. 6789_MHz)")
+    parser.add_argument("--bins", type=int, default=NUM_BINS, help="Histogram bin count (default: 100)")
     args = parser.parse_args()
-
-    build_field_histogram(mat=args.mat, res=args.res)
+    build_field_histogram(mat=args.mat, res=args.res, num_bins=args.bins)

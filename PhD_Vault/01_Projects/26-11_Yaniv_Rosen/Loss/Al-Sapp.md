@@ -10,7 +10,7 @@ material: Al-Sapp
 
 ---
 ## Resonator 1 (6427 MHz)
-- [ ] Build field histogram #step/field
+- [x] Build field histogram #step/field ✅ 2026-12-23
 
 ### 3V
 #### 6427 | 3V — Pass 1
@@ -35,8 +35,8 @@ material: Al-Sapp
 - [x] Log Pass 2 parameters and stage log_probs #step/log #pass/2 ✅ 2026-12-23
 
 #### 6427 | 3V — Pass 1 vs. Pass 2 Comparison
-- [ ] Compare Pass 2 vs. Pass 1 `log_prob` for each fit stage (4D tau, tan(S_0), S-TLS) #step/validate/compare
-- [ ] Compare Pass 2 vs. Pass 1 final RMSE and log accepted parameters #step/log/compare
+- [x] Compare Pass 2 vs. Pass 1 `log_prob` for each fit stage (4D tau, tan(S_0), S-TLS) #step/validate/compare ✅ 2026-12-23
+- [x] Compare Pass 2 vs. Pass 1 final RMSE and log accepted parameters #step/log/compare ✅ 2026-12-23
 
 ---
 
@@ -63,8 +63,8 @@ material: Al-Sapp
 - [x] Log Pass 2 parameters and stage log_probs #step/log #pass/2 ✅ 2026-12-23
 
 #### 6427 | 5V — Pass 1 vs. Pass 2 Comparison
-- [ ] Compare Pass 2 vs. Pass 1 `log_prob` for each fit stage (4D tau, tan(S_0), S-TLS) #step/validate/compare
-- [ ] Compare Pass 2 vs. Pass 1 final RMSE and log accepted parameters #step/log/compare
+- [x] Compare Pass 2 vs. Pass 1 `log_prob` for each fit stage (4D tau, tan(S_0), S-TLS) #step/validate/compare ✅ 2026-12-23
+- [x] Compare Pass 2 vs. Pass 1 final RMSE and log accepted parameters #step/log/compare ✅ 2026-12-23
 
 ---
 
@@ -77,8 +77,8 @@ material: Al-Sapp
 - [x] Run joint tan(S_0) fit #step/fit/s0 #pass/1 #joint ✅ 2026-12-22
 - [x] Build wider S-TLS grid #step/grid/s #pass/1 #joint ✅ 2026-12-23
 - [x] Run joint S-TLS fit #step/fit/s #pass/1 #joint ✅ 2026-12-23
-- [ ] Compute Pass 1 joint total loss and fit RMSE #step/validate #pass/1 #joint
-- [ ] Log Pass 1 joint parameters and stage log_probs #step/log #pass/1 #joint
+- [x] Compute Pass 1 joint total loss and fit RMSE #step/validate #pass/1 #joint ✅ 2026-12-23
+- [x] Log Pass 1 joint parameters and stage log_probs #step/log #pass/1 #joint ✅ 2026-12-23
 
 #### 6427 | Joint 3V+5V — Pass 2
 - [x] Run joint 4D tau-TLS fit with `pass = 2` config #step/fit/tau #pass/2 #joint ✅ 2026-12-23
@@ -86,12 +86,12 @@ material: Al-Sapp
 - [x] Run joint tan(S_0) fit #step/fit/s0 #pass/2 #joint ✅ 2026-12-23
 - [x] Run joint S-TLS fit on updated grid #step/fit/s #pass/2 #joint ✅ 2026-12-23
 - [x] Run `S_compute` with Pass 2 joint params #step/compute/s #pass/2 #joint ✅ 2026-12-23
-- [ ] Compute Pass 2 joint total loss and fit RMSE #step/validate #pass/2 #joint
-- [ ] Log Pass 2 joint parameters and stage log_probs #step/log #pass/2 #joint
+- [x] Compute Pass 2 joint total loss and fit RMSE #step/validate #pass/2 #joint ✅ 2026-12-23
+- [x] Log Pass 2 joint parameters and stage log_probs #step/log #pass/2 #joint ✅ 2026-12-23
 
 #### 6427 | Joint 3V+5V — Pass 1 vs. Pass 2 Comparison
-- [ ] Compare Pass 2 vs. Pass 1 joint `log_prob` for each fit stage (4D tau, tan(S_0), S-TLS) #step/validate/compare #joint
-- [ ] Compare Pass 2 vs. Pass 1 joint RMSE and log accepted global parameters #step/log/compare #joint
+- [x] Compare Pass 2 vs. Pass 1 joint `log_prob` for each fit stage (4D tau, tan(S_0), S-TLS) #step/validate/compare #joint ✅ 2026-12-23
+- [x] Compare Pass 2 vs. Pass 1 joint RMSE and log accepted global parameters #step/log/compare #joint ✅ 2026-12-23
 
 ---
 
@@ -140,7 +140,7 @@ material: Al-Sapp
 
 #### 6789 | 3V — Pass 2
 - [x] Run 4D tau-TLS fit with `pass = 2` config #step/fit/tau #pass/2 ✅ 2026-12-22
-- [ ] Compute new joint tau and S losses #step/compute/tau #pass/2 #joint
+- [x] Compute new tau and S losses #step/compute/tau #pass/2  ✅ 2026-12-23
 - [x] Run tan(S_0) fit #step/fit/s0 #pass/2 ✅ 2026-12-22
 - [x] Run S-TLS fit on updated grid #step/fit/s #pass/2 ✅ 2026-12-22
 - [x] Run `S_compute` with Pass 2 params #step/compute/s #pass/2 ✅ 2026-12-22
@@ -168,7 +168,7 @@ material: Al-Sapp
 
 #### 6789 | 5V — Pass 2
 - [x] Run 4D tau-TLS fit with `pass = 2` config #step/fit/tau #pass/2 ✅ 2026-12-22
-- [ ]  Compute new tau and S losses #step/compute/tau #pass/2
+- [/] Compute new tau and S losses #step/compute/tau #pass/2
 - [x] Run tan(S_0) fit #step/fit/s0 #pass/2 ✅ 2026-12-22
 - [x] Run S-TLS fit on updated grid #step/fit/s #pass/2 ✅ 2026-12-22
 - [x] Run `S_compute` with Pass 2 params #step/compute/s #pass/2 ✅ 2026-12-22
@@ -195,7 +195,7 @@ material: Al-Sapp
 
 #### 6789 | Joint 3V+5V — Pass 2
 - [x] Run joint 4D tau-TLS fit with `pass = 2` config #step/fit/tau #pass/2 #joint ✅ 2026-12-22
-- [ ] Compute new joint tau and S losses #step/compute/tau #pass/2 #joint
+- [x] Compute new joint tau and S losses #step/compute/tau #pass/2 #joint ✅ 2026-12-23
 - [x] Run joint tan(S_0) fit #step/fit/s0 #pass/2 #joint ✅ 2026-12-22
 - [x] Run joint S-TLS fit on updated grid #step/fit/s #pass/2 #joint
 - [x] Run `S_compute` with Pass 2 joint params #step/compute/s #pass/2 #joint ✅ 2026-12-22

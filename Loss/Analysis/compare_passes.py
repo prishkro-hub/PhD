@@ -4,7 +4,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "Scripts"
+if not (SCRIPTS_DIR / "project_config.py").exists():
+    SCRIPTS_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SCRIPTS_DIR))
 from project_config import get_fitted_stage_params, get_paths
 
 
@@ -101,7 +104,7 @@ def compare_passes(p1=1, p2=2):
     stage_specs = [
         ("tau_fit", cfg1["tau_chain"], cfg2["tau_chain"], ["p_val", "log_k1_MHz", "log_tan0", "log_tan_bg"]),
     ]
-    if cfg1["is_hybrid"]:
+    if cfg1.get("is_hybrid", False):
         for v_str in cfg1["voltages"]:
             stage_specs.append(
                 (f"S_fit_{v_str}", cfg1["s_chains"][v_str], cfg2["s_chains"][v_str], ["p_val", "log_k1_MHz", "A_val"])
@@ -147,7 +150,7 @@ def compare_passes(p1=1, p2=2):
 
     r1 = summarize_residuals(cfg1, p1)
     r2 = summarize_residuals(cfg2, p2)
-    out_dir = cfg1["comparison_root"]
+    out_dir = Path(cfg1["comparison_root"])
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if r1 is not None and r2 is not None:

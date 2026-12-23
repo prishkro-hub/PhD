@@ -9,34 +9,41 @@ os.environ["HDF5_USE_FILE_LOCKING"] = "FALSE"
 import matplotlib.pyplot as plt
 import numpy as np
 
-# =====================================
-# 1. DIRECTORY & CONFIGURATION
-# =====================================
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "Scripts"
+if not (SCRIPTS_DIR / "project_config.py").exists():
+    SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 from project_config import get_paths
 
 
-def resolve_grid_path(cfg: dict, mode: str) -> Path:
-    key = "s_grid" if mode == "s" else "tau_grid"
-    if key not in cfg:
-        raise KeyError(f"'{key}' not found in config keys: {list(cfg.keys())}")
-    return Path(cfg[key])
+def resolve_grid_targets(cfg: dict, mode: str):
+    """Returns list of (label, Path) pairs for Single, Joint, or Hybrid routes."""
+    if mode == "s":
+        if cfg.get("is_hybrid", False):
+            targets = []
+            for v in cfg["voltages"]:
+                p_v = Path(cfg["s_grids"][v])
+                if p_v.exists():
+                    targets.append((f"S_{v}", p_v))
+            if targets:
+                return targets
+        return [(f"S_{cfg['volt_tag']}", Path(cfg["s_grid"]))]
+
+    # tau grids are always stored per voltage
+    if cfg["is_joint"]:
+        return [(f"tau_{v}", Path(cfg["tau_grids"][v])) for v in cfg["voltages"]]
+    return [(f"tau_{cfg['volt_tag']}", Path(cfg["tau_grid"]))]
 
 
-def run_diagnostics(mode: str = "s"):
-    cfg = get_paths()
-    fit_dir = Path(cfg["fit_dir"])
-    plots_dir = fit_dir / "Plots"
-    plots_dir.mkdir(parents=True, exist_ok=True)
-    spatial_mode = cfg.get("spatial_mode", "unknown")
-    grid_file = resolve_grid_path(cfg, mode)
-
+def verify_single_grid(label: str, grid_file: Path, mode: str, spatial_mode: str):
     if not grid_file.exists():
         print(f"[ERROR] Could not find {mode}-grid file at: {grid_file}")
-        sys.exit(1)
+        return False
 
-    print(f"Loading [{mode.upper()}] grid ({spatial_mode}) from: {grid_file}\n")
+    plots_dir = grid_file.parent / "Plots"
+    plots_dir.mkdir(parents=True, exist_ok=True)
+
+    print(f"\nLoading [{label}] ({spatial_mode}) from: {grid_file}\n")
     data = np.load(grid_file, allow_pickle=True)
     print(f"Archive keys: {data.files}")
 
@@ -55,9 +62,8 @@ def run_diagnostics(mode: str = "s"):
             f"[ERROR] Shape mismatch: loss_grid has {loss_grid.shape}, "
             f"expected ({len(p_grid)}, {len(g_grid)}, N_points)"
         )
-        sys.exit(1)
+        return False
 
-    # Global NaN / Inf / negative check across full 3D grid
     nan_mask = np.isnan(loss_grid)
     inf_mask = np.isinf(loss_grid)
     neg_mask = np.isfinite(loss_grid) & (loss_grid < 0.0)
@@ -84,16 +90,13 @@ def run_diagnostics(mode: str = "s"):
     if finite_vals.size > 0:
         print(f"  -> Finite Loss Range : [{finite_vals.min():.3e}, {finite_vals.max():.3e}]")
 
-    # Build slices to visualize: per-frequency max-dE_dt (or max-power) slices if 'nu' exists,
-    # otherwise the top 6 highest-dE_dt / highest-index points.
     nu_arr = data["nu"] if "nu" in data.files else None
     dedt_arr = data["dE_dt"] if "dE_dt" in data.files else None
-    pwr_arr = data["power"] if "power" in data.files else None
+    pwr_arr = data["power"] if "power" in data.files else (data["drive"] if "drive" in data.files else None)
 
-    slices = []  # list of (title_str, pt_index)
+    slices = []
     if nu_arr is not None and len(nu_arr) == loss_grid.shape[2]:
-        unique_nu = np.unique(nu_arr)
-        for nu_val in unique_nu:
+        for nu_val in np.unique(nu_arr):
             cand = np.flatnonzero(nu_arr == nu_val)
             if dedt_arr is not None and len(dedt_arr) == loss_grid.shape[2]:
                 best_local = int(np.argmax(dedt_arr[cand]))
@@ -122,17 +125,15 @@ def run_diagnostics(mode: str = "s"):
     fig, axes = plt.subplots(nrows, ncols, figsize=(5.5 * ncols, 4.5 * nrows), squeeze=False)
     axes_flat = axes.flatten()
 
-    # Use log scale for p if spanning more than a decade
     log_p = (p_grid[-1] / max(p_grid[0], 1e-12)) > 10.0
     p_coord = np.log10(p_grid) if log_p else p_grid
     p_label = r"$\log_{10}(p\ [\mathrm{D}])$" if log_p else "p (Debye)"
 
-    for ax_idx, (label, pt_idx) in enumerate(slices):
+    for ax_idx, (sl_label, pt_idx) in enumerate(slices):
         ax = axes_flat[ax_idx]
-        # slice_2d has shape (N_p, N_g) -> transpose to (N_g, N_p) for pcolormesh(X=p, Y=g)
         slice_2d = loss_grid[:, :, pt_idx].T
         c = ax.pcolormesh(p_coord, g_grid, slice_2d, shading="auto", cmap="viridis")
-        ax.set_title(label, fontsize=10)
+        ax.set_title(sl_label, fontsize=10)
         ax.set_xlabel(p_label)
         ax.set_ylabel(r"$\log_{10}(\Gamma_1\ [\mathrm{MHz}])$")
         fig.colorbar(c, ax=ax, label="Unit Loss")
@@ -142,16 +143,28 @@ def run_diagnostics(mode: str = "s"):
 
     print("-" * 65)
     if all_clean:
-        print(f"[SUCCESS] {mode.upper()}-grid is mathematically sound (no NaNs or Infs).")
+        print(f"[SUCCESS] {label} grid is mathematically sound (no NaNs or Infs).")
     else:
-        print(f"[WARNING] {mode.upper()}-grid contains NaNs or Infs. Inspect before MCMC.")
+        print(f"[WARNING] {label} grid contains NaNs or Infs. Inspect before MCMC.")
 
-    fig.suptitle(f"{mode.upper()}-Loss Grid Landscape ({spatial_mode})", fontsize=13)
+    fig.suptitle(f"{label} Grid Landscape ({spatial_mode})", fontsize=13)
     plt.tight_layout()
     plot_path = plots_dir / f"{mode}_grid_landscape_diagnostic.png"
     plt.savefig(plot_path, dpi=200)
     plt.close(fig)
     print(f"Saved diagnostic heatmaps to: {plot_path}")
+    return all_clean
+
+
+def run_diagnostics(mode: str = "s"):
+    cfg = get_paths()
+    spatial_mode = cfg.get("spatial_mode", "unknown")
+    targets = resolve_grid_targets(cfg, mode)
+    ok = True
+    for label, gpath in targets:
+        ok = verify_single_grid(label, gpath, mode, spatial_mode) and ok
+    if not ok:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

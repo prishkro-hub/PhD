@@ -19,39 +19,33 @@ except ImportError:
 # =====================================
 # 1. DIRECTORY & CONFIGURATION
 # =====================================
-SCRIPTS_DIR = Path(__file__).parents[1] / "Scripts"
+SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "Scripts"
+if not (SCRIPTS_DIR / "project_config.py").exists():
+    SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 from project_config import get_paths, save_fitted_stage_params
 
 cfg = get_paths()
 IS_JOINT = cfg["is_joint"]
+IS_HYBRID = cfg["is_hybrid"]
 TARGET_VOLTAGES = cfg["voltages"]
-FIT_DIR = cfg["fit_dir"]
+FIT_DIR = Path(cfg["fit_dir"])
 PLOTS_DIR = FIT_DIR / "Plots"
 SPATIAL_MODE = cfg["spatial_mode"]
 
-CHAIN_FILE = cfg["s_chain"]
-PLOT_PREFIX = f"S_{SPATIAL_MODE}"
-
-N_WALKERS = cfg["s_tls"]["n_walkers"]
-MANUAL_CUT = 800
-MIN_BURN_IN = 500
-
+N_WALKERS = int(cfg["s_tls"]["n_walkers"])
+MANUAL_CUT = int(cfg["analysis"].get("manual_cut", 800))
+MIN_BURN_IN = int(cfg["analysis"].get("min_burn_in", 500))
 SAVE_TO_FITTED_TOML = True
 
-# Walker pruning thresholds (consistent with tau analysis)
 MAX_DELTA_LOGPROB = 15.0
 MAX_SIGMA = 4.0
 
 
 # =====================================
-# 2. WEED OUT STRAGGLERS
+# 2. WEED OUT STRAGGLERS & STUCK WALKERS
 # =====================================
 def detect_straggler_burnin(chain, buffer_steps=100, mad_limit=6.0):
-    """
-    Scans active walkers to find the last step where any walker was still traveling
-    into the final equilibrium band (defined by the last 25% of the chain).
-    """
     n_steps = chain.shape[0]
     tail_start = max(1, int(0.75 * n_steps))
     tail_samples = chain[tail_start:, :, :].reshape(-1, chain.shape[2])
@@ -62,7 +56,6 @@ def detect_straggler_burnin(chain, buffer_steps=100, mad_limit=6.0):
 
     dev_per_step = np.max(np.abs(chain - eq_med[None, None, :]) / eq_mad[None, None, :], axis=(1, 2))
     out_of_eq = np.where(dev_per_step > mad_limit)[0]
-
     if len(out_of_eq) == 0:
         return 0
 
@@ -72,44 +65,40 @@ def detect_straggler_burnin(chain, buffer_steps=100, mad_limit=6.0):
     return 0
 
 
-# =====================================
-# 3. LOAD CHAIN / BACKEND & METADATA
-# =====================================
-def build_param_metadata(param_cols):
-    """Maps CSV column names to summary labels, units, LaTeX labels, and TOML keys."""
+def build_param_metadata(param_cols, key_suffix=""):
+    """Maps CSV column names to summary labels, units, LaTeX labels, and canonical TOML keys."""
     labels_text, units, plot_labels, toml_keys = [], [], [], []
     for col in param_cols:
         if col == "p_val":
             labels_text.append("p_S")
             units.append("D")
             plot_labels.append(r"$p_S$")
-            toml_keys.append("p_s_D")
+            toml_keys.append(f"p_s_D{key_suffix}")
         elif col == "log_k1_MHz":
             labels_text.append("Gamma_1")
             units.append("MHz")
-            plot_labels.append(r"$\Gamma_1^S$")
-            toml_keys.append("log_10_GS_MHz")
+            plot_labels.append(r"$\log_{10}(\Gamma_1^S\ [\mathrm{MHz}])$")
+            toml_keys.append(f"log10_GS_MHz{key_suffix}")
         elif col == "A_val":
             labels_text.append("A_val")
             units.append("")
-            plot_labels.append(r"$A_{val}$")
-            toml_keys.append("A_val")
+            plot_labels.append(r"$A_{\mathrm{val}}$")
+            toml_keys.append(f"A_val{key_suffix}")
         elif col.startswith("A_val_"):
             v_lbl = col.replace("A_val_", "")
             labels_text.append(f"A_val_{v_lbl}")
             units.append("")
-            plot_labels.append(rf"$A_{{val,{v_lbl}}}$")
+            plot_labels.append(r"$A_{\mathrm{val}," + v_lbl + r"}$")
             toml_keys.append(f"A_val_{v_lbl}")
         else:
             labels_text.append(col)
             units.append("")
             plot_labels.append(col)
-            toml_keys.append(col)
+            toml_keys.append(f"{col}{key_suffix}")
     return labels_text, units, plot_labels, toml_keys
 
 
 def load_chain_data(chain_path, n_walkers=32, voltages=None):
-    """Loads (chain, log_probs, param_cols) from an emcee .h5 backend or .csv file."""
     if not chain_path.exists():
         print(f"Error: Could not find {chain_path}. Skipping...")
         return None, None, None
@@ -140,21 +129,12 @@ def load_chain_data(chain_path, n_walkers=32, voltages=None):
     n_steps = len(df) // n_walkers
     df = df.iloc[: n_steps * n_walkers]
     chain = df[param_cols].values.reshape(n_steps, n_walkers, ndim)
-    log_probs = df["log_prob"].values.reshape(n_steps, n_walkers)  # type: ignore
+    log_probs = df["log_prob"].values.reshape(n_steps, n_walkers)
     print(f"Successfully loaded CSV data from {chain_path.name} | Shape: {chain.shape}")
     return chain, log_probs, param_cols
 
 
-# =====================================
-# 4. PRUNE STUCK WALKERS
-# =====================================
 def prune_stuck_walkers(chain, log_probs, labels_text, max_delta_lp=15.0, param_sigma_thresh=4.0):
-    """
-    Removes stranded or frozen walkers along axis=1 using:
-      1. One-sided median log-prob drop below ensemble median.
-      2. Walker-median offset measured in units of the full posterior spread (1.4826 * MAD).
-      3. Zero-variance check for frozen walkers.
-    """
     half_idx = max(1, chain.shape[0] // 2)
     lp_half = log_probs[half_idx:, :]
     ch_half = chain[half_idx:, :, :]
@@ -172,7 +152,6 @@ def prune_stuck_walkers(chain, log_probs, labels_text, max_delta_lp=15.0, param_
 
     max_dev_sigma = np.max(np.abs(walker_med_params - post_med) / post_sigma, axis=1)
     param_mask = max_dev_sigma <= param_sigma_thresh
-
     not_frozen = np.std(lp_half, axis=0) > 1e-8
 
     good_mask = lp_mask & param_mask & not_frozen
@@ -200,32 +179,29 @@ def prune_stuck_walkers(chain, log_probs, labels_text, max_delta_lp=15.0, param_
 
 
 # =====================================
-# 5. RUN THE ACTUAL ANALYSIS
+# 3. RUN ANALYSIS
 # =====================================
-def analyze_bloch_fit(chain_file):
+def analyze_s_chain(chain_file, plot_prefix, title_tag, key_suffix=""):
     PLOTS_DIR.mkdir(parents=True, exist_ok=True)
-    mode_tag = f"Joint {'+'.join(TARGET_VOLTAGES)}" if IS_JOINT else TARGET_VOLTAGES[0]
-    print(f"\n{'='*50}\nANALYZING S-TLS FIT [{mode_tag}] ({chain_file})\n{'='*50}")
+    banner_tag = f"{title_tag} | {cfg['pass_tag']}"
+    print(f"\n{'='*60}\nANALYZING S-TLS FIT [{banner_tag}] ({chain_file.name})\n{'='*60}")
 
     chain, log_probs, param_cols = load_chain_data(chain_file, N_WALKERS, TARGET_VOLTAGES)
     if chain is None or param_cols is None:
         return None
 
     n_steps_total, n_walkers_loaded, ndim = chain.shape
-    labels_text, units, plot_labels, toml_keys = build_param_metadata(param_cols)
+    labels_text, units, plot_labels, toml_keys = build_param_metadata(param_cols, key_suffix=key_suffix)
 
-    # 1. Initial manual warm-up cut
     if n_steps_total > MANUAL_CUT:
         chain = chain[MANUAL_CUT:, :, :]
-        log_probs = log_probs[MANUAL_CUT:, :]  # type: ignore
+        log_probs = log_probs[MANUAL_CUT:, :]
         print(f"\n[INFO] Sliced off first {MANUAL_CUT} warm-up steps ({chain.shape[0]} steps remaining).")
 
-    # 2a. Filter out stuck walkers
     chain, log_probs = prune_stuck_walkers(
         chain, log_probs, labels_text, max_delta_lp=MAX_DELTA_LOGPROB, param_sigma_thresh=MAX_SIGMA
     )
 
-    # 2b. Auto-trim late-converging straggler steps
     straggler_cut = detect_straggler_burnin(chain)
     if straggler_cut > 0:
         chain = chain[straggler_cut:, :, :]
@@ -238,30 +214,25 @@ def analyze_bloch_fit(chain_file):
     n_steps, n_good_walkers, _ = chain.shape
     print(f"[INFO] Active ensemble: {n_good_walkers}/{n_walkers_loaded} walkers over {n_steps} steps.")
 
-    # 3. Autocorrelation Analysis
     try:
         tau_array = emcee.autocorr.integrated_time(chain, tol=0)
         max_tau = float(np.max(tau_array))
-
         print("\nAutocorrelation Times (tau):")
         for lbl, tau_val in zip(labels_text, tau_array):
             print(f"  {lbl:<10} : {tau_val:.2f} steps")
-
         rec_burn = int(5 * max_tau)
         rec_len = int(50 * max_tau)
         print("\nConvergence Diagnostics:")
         print(f" -> Recommended total burn-in : {rec_burn} steps")
         print(f" -> Recommended chain length  : {rec_len} steps")
-
         if n_steps + manual_cut_eff < rec_len:
             print(f"[WARNING] Chains shorter than 50*tau ({n_steps + manual_cut_eff} < {rec_len})")
         else:
             print(f"[SUCCESS] Chains well-converged! ({n_steps} post-cut steps)")
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         print(f"\n[WARNING] Could not calculate autocorrelation: {e}")
         max_tau = 0.0
 
-    # 4. Remaining burn-in
     target_total_burn = max(MIN_BURN_IN, int(5 * max_tau))
     extra_burn = max(0, target_total_burn - manual_cut_eff)
 
@@ -279,10 +250,9 @@ def analyze_bloch_fit(chain_file):
         log_probs_post = log_probs
 
     flat_samples = chain_post.reshape(-1, ndim)
-    flat_log_probs = log_probs_post.flatten()  # type: ignore
+    flat_log_probs = log_probs_post.flatten()
 
-    # 5. Parameter Extraction
-    map_idx = np.argmax(flat_log_probs)
+    map_idx = int(np.argmax(flat_log_probs))
     map_vals = flat_samples[map_idx]
 
     p16, median, p84 = np.percentile(flat_samples, [16, 50, 84], axis=0)
@@ -293,21 +263,19 @@ def analyze_bloch_fit(chain_file):
     print("-" * 65)
     summary_data = []
     for i in range(ndim):
-        val_fmt = "{:.4f}"
         print(
-            f"{labels_text[i]:<15} | {val_fmt.format(map_vals[i]):<15} | "
-            f"{val_fmt.format(median[i])} (-{val_fmt.format(lower[i])} / +{val_fmt.format(upper[i])}) {units[i]}"
+            f"{labels_text[i]:<15} | {map_vals[i]:<15.4f} | "
+            f"{median[i]:.4f} (-{lower[i]:.4f} / +{upper[i]:.4f}) {units[i]}"
         )
         summary_data.append({
             "Parameter": labels_text[i],
-            "MAP (Best Fit)": val_fmt.format(map_vals[i]),
-            "Median (Posterior)": val_fmt.format(median[i]),
-            "Error (-)": val_fmt.format(lower[i]),
-            "Error (+)": val_fmt.format(upper[i]),
+            "MAP (Best Fit)": f"{map_vals[i]:.4f}",
+            "Median (Posterior)": f"{median[i]:.4f}",
+            "Error (-)": f"{lower[i]:.4f}",
+            "Error (+)": f"{upper[i]:.4f}",
             "Units": units[i],
         })
 
-    # 6. Plotting: Traces
     n_post = chain_post.shape[0]
     step_axis = np.arange(manual_cut_eff + extra_burn, manual_cut_eff + extra_burn + n_post)
 
@@ -320,14 +288,12 @@ def analyze_bloch_fit(chain_file):
         ax.set_ylabel(plot_labels[i], fontsize=11)
         if i == 0:
             ax.legend(loc="upper right")
-
     axes[-1].set_xlabel("Step Number (Post-Cut)", fontsize=12)
-    plt.suptitle(f"Post-Cut Walker Traces [{mode_tag}] ({n_good_walkers} Converged Walkers)", fontsize=15, y=0.99)
+    plt.suptitle(f"Post-Cut Walker Traces [{banner_tag}] ({n_good_walkers} Converged Walkers)", fontsize=15, y=0.99)
     plt.tight_layout()
-    plt.savefig(PLOTS_DIR / f"{PLOT_PREFIX}_Traces.png", dpi=300)
-    plt.close()
+    plt.savefig(PLOTS_DIR / f"{plot_prefix}_Traces.png", dpi=300)
+    plt.close(fig)
 
-    # 7. Plotting: Corner Plot
     if CORNER_AVAILABLE:
         corner_labels = [f"{lbl}\n{med:.3g}" for lbl, med in zip(labels_text, median)]
         fig = corner.corner(
@@ -340,14 +306,12 @@ def analyze_bloch_fit(chain_file):
             label_kwargs={"fontsize": 10},
         )
         fig.subplots_adjust(top=0.92)
-        plt.suptitle(f"Corner Plot Posteriors [{mode_tag}]", fontsize=16, fontweight="bold")
-        plt.savefig(PLOTS_DIR / f"{PLOT_PREFIX}_Corner.png", dpi=300, bbox_inches="tight")
-        plt.close()
+        plt.suptitle(f"Corner Plot Posteriors [{banner_tag}]", fontsize=16, fontweight="bold")
+        plt.savefig(PLOTS_DIR / f"{plot_prefix}_Corner.png", dpi=300, bbox_inches="tight")
+        plt.close(fig)
 
-    # 8. Plotting: 1D Posterior Histograms
-    _fig_hist, axes_hist = plt.subplots(1, ndim, figsize=(4.5 * ndim, 5))
+    fig_hist, axes_hist = plt.subplots(1, ndim, figsize=(4.5 * ndim, 5))
     weights_pct = np.full(len(flat_samples), 100.0 / len(flat_samples))
-
     for i in range(ndim):
         ax = axes_hist[i]
         ax.hist(flat_samples[:, i], bins=80, weights=weights_pct, alpha=0.6, color="maroon")
@@ -355,35 +319,55 @@ def analyze_bloch_fit(chain_file):
         ax.axvline(p16[i], color="red", linestyle="-", linewidth=2, alpha=0.8, label=r"1$\sigma$")
         ax.axvline(p84[i], color="red", linestyle="-", linewidth=2, alpha=0.8)
         ax.axvline(map_vals[i], color="green", linestyle="-.", linewidth=2, label=f"MAP: {map_vals[i]:.3g}")
-        ax.set_title(plot_labels[i], fontsize=14)
+        ax.set_title(plot_labels[i], fontsize=13)
         if i == 0:
             ax.set_ylabel("Posterior Probability (%)", fontsize=12)
         ax.legend(fontsize="small", loc="best")
-
-    plt.suptitle(f"Global Posterior Distributions [{mode_tag}]", fontsize=18, y=1.02)
+    plt.suptitle(f"Posterior Distributions [{banner_tag}]", fontsize=17, y=1.02)
     plt.tight_layout()
-    plt.savefig(PLOTS_DIR / f"{PLOT_PREFIX}_Hist.png", dpi=300, bbox_inches="tight")
-    plt.close()
+    plt.savefig(PLOTS_DIR / f"{plot_prefix}_Hist.png", dpi=300, bbox_inches="tight")
+    plt.close(fig_hist)
 
     return pd.DataFrame(summary_data), median, toml_keys
 
 
-# =====================================
-# 6. EXECUTION BLOCK
-# =====================================
 if __name__ == "__main__":
-    result = analyze_bloch_fit(CHAIN_FILE)
+    if IS_HYBRID:
+        targets = [
+            (
+                Path(cfg["s_chains"][v]),
+                f"S_{SPATIAL_MODE}_{v}",
+                f"Hybrid -> {v}",
+                f"_{v}",
+            )
+            for v in TARGET_VOLTAGES
+        ]
+    else:
+        mode_tag = f"Joint {'+'.join(TARGET_VOLTAGES)}" if IS_JOINT else TARGET_VOLTAGES[0]
+        targets = [
+            (
+                Path(cfg["s_chain"]),
+                f"S_{SPATIAL_MODE}",
+                mode_tag,
+                "",
+            )
+        ]
 
-    if result is not None:
+    toml_payload = {}
+    for chain_path, plot_prefix, title_tag, key_suffix in targets:
+        result = analyze_s_chain(chain_path, plot_prefix, title_tag, key_suffix=key_suffix)
+        if result is None:
+            continue
+
         df_summary, median_vals, toml_keys = result
-        print(f"\n{'='*50}\nCOMPILING SUMMARY TABLE\n{'='*50}")
-        summary_path = FIT_DIR / f"Best_Parameters_{PLOT_PREFIX}.csv"
+        print(f"\n{'='*50}\nCOMPILING SUMMARY TABLE [{title_tag}]\n{'='*50}")
+        summary_path = FIT_DIR / f"Best_Parameters_{plot_prefix}.csv"
         df_summary.to_csv(summary_path, index=False)
         print(df_summary.to_string(index=False))
         print(f"\nSaved summary to: {summary_path}")
 
-        if SAVE_TO_FITTED_TOML:
-            save_fitted_stage_params(
-                "s_tls_results",
-                {k: float(v) for k, v in zip(toml_keys, median_vals)},
-            )
+        for k, val in zip(toml_keys, median_vals):
+            toml_payload[k] = float(val)
+
+    if SAVE_TO_FITTED_TOML and toml_payload:
+        save_fitted_stage_params("s_tls_results", toml_payload, merge=IS_HYBRID)

@@ -13,7 +13,7 @@ from scipy.interpolate import RegularGridInterpolator
 # 1. PATHS & IMPORTS
 # =====================================
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "Scripts"
-if not SCRIPTS_DIR.exists():
+if not (SCRIPTS_DIR / "project_config.py").exists():
     SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -276,6 +276,24 @@ def main():
             else np.full(len(y_S), float(cfg["V_bias"]), dtype=np.float64)
         )
 
+    # Sync active-pass y_S from processed_compute.csv so Pass 2 & Hybrid reflect latest subtraction
+    proc_csv = Path(cfg["processed_csv"])
+    if proc_csv.exists():
+        df_p = pd.read_csv(proc_csv)
+        df_p.columns = df_p.columns.str.strip()
+        df_v = df_p["voltage"].astype(str).to_numpy() if "voltage" in df_p.columns else np.full(len(df_p), cfg["voltages"][0], dtype=str)
+        df_pwr = df_p["power"].to_numpy(dtype=np.float64)
+        df_nu = df_p["bias_frequency"].to_numpy(dtype=np.float64)
+        df_yS = df_p["y_S"].to_numpy(dtype=np.float64)
+        for k in range(len(power)):
+            hits = np.where(
+                (df_v == volt[k])
+                & (np.abs(df_pwr - power[k]) <= 0.25)
+                & (np.abs(df_nu - nu[k]) <= max(0.05 * nu[k], 1e-6))
+            )[0]
+            if len(hits) > 0:
+                y_S[k] = float(np.median(df_yS[hits]))
+
     norm_yS = y_S / np.maximum(tan_s0, 1e-12)
     s_cfg = cfg["s_tls"]
 
@@ -289,7 +307,7 @@ def main():
     rmse_grid = np.sqrt(np.mean(resid_grid ** 2, axis=2))
     bi, bj = np.unravel_index(np.argmin(rmse_grid), rmse_grid.shape)
 
-    print(f"=== S-TLS REGIME DIAGNOSTIC: {cfg['material']} / {cfg['resonator']} / {volt_tag} ===", flush=True)
+    print(f"=== S-TLS REGIME DIAGNOSTIC: {cfg['material']} / {cfg['resonator']} / {volt_tag} ({cfg['pass_tag']}) ===", flush=True)
     print(f"Loaded S-grid: p in [{p_grid[0]:.1f}, {p_grid[-1]:.1f}] D, log10(G1/MHz) in [{g_grid[0]:.2f}, {g_grid[-1]:.2f}]", flush=True)
     print(f"Grid unweighted RMSE minimum on S_fit mask (N={np.sum(fit_mask)}): "
           f"p_S={p_grid[bi]:.1f} D, G_S={10**g_grid[bj]:.1f} MHz (log10={g_grid[bj]:.2f}), RMSE={rmse_grid[bi, bj]:.4f}",

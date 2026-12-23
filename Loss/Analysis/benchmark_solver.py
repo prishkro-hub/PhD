@@ -11,7 +11,7 @@ import pandas as pd
 # 1. PATHS & IMPORTS
 # =====================================
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "Scripts"
-if not SCRIPTS_DIR.exists():
+if not (SCRIPTS_DIR / "project_config.py").exists():
     SCRIPTS_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS_DIR))
 
@@ -34,8 +34,9 @@ def parse_args():
     p.add_argument(
         "--params-from",
         default=None,
-        help="Voltage tag in fitted_params.toml to pull [tau_results] from (e.g. Joint_3V_5V). Defaults to --volt.",
+        help="Route tag in Params/<Mat>.toml to pull [tau] from (e.g. Joint_3V_5V or Hybrid_3V_5V). Defaults to --volt.",
     )
+    p.add_argument("--pass-num", type=int, default=None, help="Pass number override for loading tau params (defaults to ACTIVE_PASS).")
     p.add_argument("--f0-ghz", type=float, default=None, help="Resonator center frequency in GHz (auto-detected if omitted).")
     p.add_argument("--chunks", type=int, default=10, help="Number of progress chunks per solver mode (default: 10).")
     p.add_argument("--p-min", type=float, default=-75.0, help="Minimum drive power (dBm) for tiered analysis (default: -75).")
@@ -356,7 +357,12 @@ def generate_tiered_plots(df_res, tiers, cfg, volt_tag, param_label, v_bias, E_m
 # =====================================
 def main():
     args = parse_args()
-    cfg = get_paths(volt=args.volt) if args.volt else get_paths()
+    gp_kwargs = {}
+    if args.volt:
+        gp_kwargs["volt"] = args.volt
+    if args.pass_num is not None:
+        gp_kwargs["pass_num"] = args.pass_num
+    cfg = get_paths(**gp_kwargs)
     if cfg["is_joint"]:
         raise ValueError(
             "Pass a single dataset voltage via --volt 5V (or ACTIVE_VOLTAGE=5V); "
@@ -369,7 +375,7 @@ def main():
     f0_ghz = resolve_f0_ghz(cfg, args.f0_ghz)
     E0_rad_ns = 2.0 * np.pi * f0_ghz
 
-    tau_fit = get_fitted_stage_params("tau_results", volt=param_source)
+    tau_fit = get_fitted_stage_params("tau_results", volt=param_source, pass_num=cfg["pass_num"])
     p_tau_D = float(tau_fit["p_tau_D"])
     g1_ghz = 10.0 ** (float(tau_fit["log10_G1_MHz"]) - 3.0)
     tan0 = 10.0 ** float(tau_fit["log10_tan0"])
