@@ -27,8 +27,12 @@ tau_cfg = cfg["tau"]
 # Set PER_VOLTAGE_BG=1 to give each voltage its own nuisance log_tan_bg (N_DIM = 3 + N_V).
 # Default (0 / False) shares log_tan_bg (N_DIM = 4), keeping full CSV compatibility with 4D analysis scripts.
 PER_VOLTAGE_BG = IS_JOINT and (os.environ.get("PER_VOLTAGE_BG", "0").strip() == "1")
-PASS2_SUBTRACT_S = os.environ.get("PASS2_SUBTRACT_S", "0").strip() == "1"
-PASS1_FINAL_CSV = Path(cfg["final_csv"])
+PASS_NUM = cfg["pass_num"]
+SUBTRACT_PREV_S = (
+    (PASS_NUM > 1)
+    and (os.environ.get("PASS2_SUBTRACT_S", "1").strip() != "0")
+)
+PREV_FINAL_CSV = Path(get_paths(pass_num=PASS_NUM - 1)["final_csv"]) if SUBTRACT_PREV_S else None
 USE_LEGACY_GAUSSIAN_PRIORS = tau_cfg["use_gamma1_prior"]
 
 # MCMC Hyperparameters
@@ -119,8 +123,8 @@ def load_voltage_dataset(volt_str):
     drive_data = drive_full[fit_mask]
 
     ys_sub_stats = None
-    if PASS2_SUBTRACT_S:
-        yS_sub = load_pass1_s_model(PASS1_FINAL_CSV, volt_str, drive_data, nu_data)
+    if SUBTRACT_PREV_S and PREV_FINAL_CSV is not None:
+        yS_sub = load_pass1_s_model(PREV_FINAL_CSV, volt_str, drive_data, nu_data)
         loss_data = loss_data - yS_sub
         ys_sub_stats = (float(np.median(yS_sub)) * 1e6, float(np.max(yS_sub)) * 1e6)
 
@@ -252,7 +256,7 @@ if __name__ == "__main__":
         total_pts = sum(d["n_active"] for d in DATASETS)
         mode_label = f"JOINT ({', '.join(TARGET_VOLTAGES)})" if IS_JOINT else f"SINGLE ({TARGET_VOLTAGES[0]})"
 
-        print(f"--- STARTING BG + TAU-LOSS MCMC [{mode_label}] ({SPATIAL_MODE}) ---", flush=True)
+        print(f"--- STARTING BG + TAU-LOSS MCMC [{mode_label} | {cfg['pass_tag']}] ({SPATIAL_MODE}) ---", flush=True)
         for ds in DATASETS:
             print(
                 f"  [{ds['volt']}] Active: {ds['n_active']}/{ds['n_total']} "
@@ -260,9 +264,14 @@ if __name__ == "__main__":
                 f"power in [{ds['pwr_min']}, {ds['pwr_max']}] dBm)",
                 flush=True,
             )
-            if ds["ys_sub_stats"] is not None:
+            if ds["ys_sub_stats"] is not None and PREV_FINAL_CSV is not None:
                 med_s, max_s = ds["ys_sub_stats"]
-                print(f"       [PASS-2 S-SUB] Subtracted y_S from {PASS1_FINAL_CSV.name} (med={med_s:.3f}, max={max_s:.3f} ppm)", flush=True)
+                src_label = f"{PREV_FINAL_CSV.parents[1].name}/{PREV_FINAL_CSV.name}"
+                print(
+                    f"       [PASS-{PASS_NUM} S-SUB] Subtracted y_S from {src_label} "
+                    f"(med={med_s:.3f}, max={max_s:.3f} ppm)",
+                    flush=True,
+                )
         print(
             f"  Total active points: {total_pts} | N_DIM={N_DIM} "
             f"({'per-voltage tan_bg' if PER_VOLTAGE_BG else 'shared tan_bg'}) | "

@@ -9,6 +9,11 @@ try:
 except ModuleNotFoundError:
     import tomli as tomllib
 
+try:
+    import fcntl
+except ImportError:
+    fcntl = None
+
 # Configure root and scripts folders
 SCRIPTS_DIR = Path(__file__).resolve().parent
 ROOT_DIR = SCRIPTS_DIR.parent
@@ -29,6 +34,21 @@ ACTIVE_VOLTAGE = (
     else os.environ.get("ACTIVE_VOLTAGE", TOML_DATA["active"]["voltage"])
 )
 
+
+def parse_pass_num(pass_num):
+    """Normalizes 1, '1', or 'Pass_1' into an integer >= 1."""
+    s = str(pass_num).strip().lower()
+    if s.startswith("pass_"):
+        s = s[5:]
+    p = int(s)
+    if p < 1:
+        raise ValueError(f"pass_num must be >= 1, got {pass_num!r}")
+    return p
+
+
+ACTIVE_PASS = parse_pass_num(
+    os.environ.get("ACTIVE_PASS", TOML_DATA["active"].get("pass", 1))
+)
 
 def parse_voltage_spec(volt):
     """
@@ -103,32 +123,43 @@ def update_config_cutoff(new_cutoff_hz, mat=ACTIVE_MATERIAL, res=ACTIVE_RES, vol
     print(f"[CONFIG UPDATED] [resonators.{mat}.{res}] nu_cut_hz['{volt_str}'] = {val_str} Hz")
 
 
-def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=ACTIVE_SPATIAL_MODE):
+def get_paths(
+    mat=ACTIVE_MATERIAL,
+    res=ACTIVE_RES,
+    volt=ACTIVE_VOLTAGE,
+    spatial=ACTIVE_SPATIAL_MODE,
+    pass_num=ACTIVE_PASS,
+):
     """Dynamically builds all Data, Output, and Log paths for single or joint voltages."""
     assert volt is not None
     is_joint, voltages, volt_tag, v_bias = parse_voltage_spec(volt)
+    p_num = parse_pass_num(pass_num)
+    pass_tag = f"Pass_{p_num}"
 
-    # 1. Base Paths
-    res_data_dir = ROOT_DIR / "Data" / mat / res # type: ignore
+    # 1. Base Paths (Data stays shared across passes)
+    res_data_dir = ROOT_DIR / "Data" / mat / res  # type: ignore
 
     if is_joint:
         combo_dir = "_".join(voltages)  # e.g., "3V_5V"
         data_dir = res_data_dir / "Joint" / combo_dir
-        out_base = ROOT_DIR / "Outputs" / mat / res / "Joint" / combo_dir # type: ignore
-        log_base = ROOT_DIR / "Logs" / mat / res / "Joint" / combo_dir # type: ignore
+        out_base = ROOT_DIR / "Outputs" / mat / res / "Joint" / combo_dir  # type: ignore
+        log_base = ROOT_DIR / "Logs" / mat / res / "Joint" / combo_dir  # type: ignore
         data_dir.mkdir(parents=True, exist_ok=True)
     else:
         data_dir = res_data_dir / volt_tag
-        out_base = ROOT_DIR / "Outputs" / mat / res / volt_tag # type: ignore
-        log_base = ROOT_DIR / "Logs" / mat / res / volt_tag # type: ignore
+        out_base = ROOT_DIR / "Outputs" / mat / res / volt_tag  # type: ignore
+        log_base = ROOT_DIR / "Logs" / mat / res / volt_tag  # type: ignore
 
-    # 2. Output Paths (Compute & Fit)
-    comp_dir = out_base / "Compute"
-    fit_dir = out_base / "Fit"
-    log_comp_dir = log_base / "Compute"
-    log_fit_dir = log_base / "Fit"
+    # 2. Pass-Scoped Output & Log Paths
+    comp_dir = out_base / pass_tag / "Compute"
+    fit_dir = out_base / pass_tag / "Fit"
+    log_comp_dir = log_base / pass_tag / "Compute"
+    log_fit_dir = log_base / pass_tag / "Fit"
+    log_grid_dir = log_base / "Grid"
+    comparison_root = ROOT_DIR / "Outputs" / mat / res / "Comparisons"  # type: ignore
+    comparison_dir = comparison_root / pass_tag
 
-    for d in [comp_dir / "Plots", fit_dir / "Plots", log_comp_dir, log_fit_dir]:
+    for d in [comp_dir / "Plots", fit_dir / "Plots", log_comp_dir, log_fit_dir, log_grid_dir, comparison_dir]:
         d.mkdir(parents=True, exist_ok=True)
 
     res_spec = RESONATOR_SPECS[mat][res]
@@ -192,113 +223,217 @@ def get_paths(mat=ACTIVE_MATERIAL, res=ACTIVE_RES, volt=ACTIVE_VOLTAGE, spatial=
         "s_backend": fit_dir / f"S_fit_{spatial}.h5",
         "s_chain": fit_dir / f"S_fit_{spatial}.csv",
 
-        "comparison_dir": ROOT_DIR / "Outputs" / mat / res / "Comparisons", # type: ignore
+        "pass_num": p_num,
+        "pass_tag": pass_tag,
+        "log_grid_dir": log_grid_dir,
+        "comparison_root": comparison_root,
+        "comparison_dir": comparison_dir,
     }
 
-FITTED_PARAMS_PATH = SCRIPTS_DIR / "fitted_params.toml"
+PARAMS_DIR = SCRIPTS_DIR / "Params"
 
-if FITTED_PARAMS_PATH.exists():
-    with open(FITTED_PARAMS_PATH, "rb") as f:
-        FITTED_DATA = tomllib.load(f)
-else:
-    FITTED_DATA = {}
+STAGE_ALIASES = {
+    "tan_tau0_results": "tan_tau0",
+    "tan_tau0": "tan_tau0",
+    "tau_results": "tau",
+    "tau": "tau",
+    "tan_s0_results": "tan_s0",
+    "tan_s0": "tan_s0",
+    "s_tls_results": "s_tls",
+    "s_tls": "s_tls",
+}
+PASS_SCOPED_STAGES = {"tau", "tan_s0", "s_tls"}
+STAGE_ORDER = {"tan_tau0": 0, "tau": 1, "tan_s0": 2, "s_tls": 3}
+
+
+def _normalize_stage(stage_prefix):
+    key = str(stage_prefix).strip()
+    if key not in STAGE_ALIASES:
+        raise ValueError(f"Unknown stage_prefix: {stage_prefix!r} (valid: {sorted(STAGE_ALIASES)})")
+    return STAGE_ALIASES[key]
+
+
+def _res_sort_key(res_name):
+    m = re.search(r"(\d+(?:\.\d+)?)", str(res_name))
+    return (float(m.group(1)) if m else float("inf"), str(res_name))
+
+
+def _volt_sort_key(v_tag):
+    """Matches Obsidian order: 3V -> 5V -> Joint_3V_5V -> 10V -> Joint_3V_5V_10V."""
+    s = str(v_tag)
+    is_joint = 1 if s.startswith("Joint_") else 0
+    nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", s)]
+    max_v = max(nums) if nums else float("inf")
+    return (max_v, is_joint, len(nums), s)
+
+
+def _fmt_toml_value(v):
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, float):
+        return f"{v:.6g}" if (v != 0.0 and (abs(v) < 1e-3 or abs(v) >= 1e5)) else f"{v:.4f}"
+    return f'"{v}"'
+
+
+def get_material_params_path(mat=ACTIVE_MATERIAL):
+    PARAMS_DIR.mkdir(parents=True, exist_ok=True)
+    return PARAMS_DIR / f"{mat}.toml"
+
+
+def _load_material_params(mat=ACTIVE_MATERIAL):
+    p = get_material_params_path(mat)
+    if not p.exists():
+        return {}
+    with open(p, "rb") as f:
+        return tomllib.load(f)
+
+
+def _render_material_toml(mat_name, mat_dict):
+    lines = [
+        f"# Fitted MCMC posterior medians for {mat_name}",
+        "# Auto-organized: Resonator -> Voltage -> Pass -> Stage",
+        "",
+    ]
+    for res in sorted(mat_dict.keys(), key=_res_sort_key):
+        lines.append("# =============================================")
+        lines.append(f"# {res}")
+        lines.append("# =============================================")
+        lines.append("")
+        res_node = mat_dict[res]
+        for v_tag in sorted(res_node.keys(), key=_volt_sort_key):
+            lines.append(f"# ==================== {res} | {v_tag} ====================")
+            v_node = res_node[v_tag]
+
+            if "tan_tau0" in v_node and isinstance(v_node["tan_tau0"], dict):
+                lines.append(f"[{res}.{v_tag}.tan_tau0]")
+                for k, v in v_node["tan_tau0"].items():
+                    lines.append(f"{k} = {_fmt_toml_value(v)}")
+                lines.append("")
+
+            pass_keys = sorted(
+                [k for k in v_node.keys() if k.startswith("Pass_") and isinstance(v_node[k], dict)],
+                key=lambda x: int(x.split("_")[1]),
+            )
+            for p_tag in pass_keys:
+                p_node = v_node[p_tag]
+                stages = [
+                    st for st in sorted(p_node.keys(), key=lambda x: STAGE_ORDER.get(x, 99))
+                    if isinstance(p_node[st], dict)
+                ]
+                if not stages:
+                    continue
+
+                p_label = p_tag.replace("_", " ")
+                lines.append(f"# --- {p_label} ---")
+                for st in stages:
+                    lines.append(f"[{res}.{v_tag}.{p_tag}.{st}]")
+                    for k, v in p_node[st].items():
+                        lines.append(f"{k} = {_fmt_toml_value(v)}")
+                    lines.append("")
+
+    return "\n".join(lines).rstrip() + "\n"
+
 
 def save_fitted_stage_params(
-        stage_prefix,
-        params_dict,
-        mat=ACTIVE_MATERIAL,
-        res=ACTIVE_RES,
-        volt=ACTIVE_VOLTAGE,
-        toml_path=FITTED_PARAMS_PATH
+    stage_prefix,
+    params_dict,
+    mat=ACTIVE_MATERIAL,
+    res=ACTIVE_RES,
+    volt=ACTIVE_VOLTAGE,
+    pass_num=ACTIVE_PASS,
+    toml_path=None,
 ):
     """
-    Writes a dictionary of posterior medians into fitted_params.tomml under:
-    [<stage_prefix>.<mat>.<res>.<volt>]
-    Example stage_prefix values: "tau_results", "tan_s0_results", "s_tls_results"
+    Atomically updates [<res>.<v_tag>.<Pass_p>.<stage>] (or [<res>.<v_tag>.tan_tau0])
+    inside Loss/Scripts/Params/<mat>.toml in canonical Obsidian order.
     """
+    st = _normalize_stage(stage_prefix)
     _, _, v_tag, _ = parse_voltage_spec(volt)
-    section_header = f"[{stage_prefix}.{mat}.{res}.{v_tag}]"
+    p_tag = f"Pass_{parse_pass_num(pass_num)}"
 
-    lines = [section_header]
+    mat_path = Path(toml_path) if toml_path is not None else get_material_params_path(mat)
+    mat_path.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = mat_path.with_suffix(".toml.lock")
 
-    for k, v in params_dict.items():
-        if isinstance(v, (int, float)) and not isinstance(v, bool):
-            lines.append(f"{k} = {float(v):.6g}" if abs(float(v)) < 1e-3 or abs(float(v)) >= 1e5 else f"{k} = {float(v):.4f}")
+    clean_params = {
+        ("log10_GS_MHz" if k == "log_10_GS_MHz" else k): (
+            float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
+        )
+        for k, v in params_dict.items()
+    }
+
+    def _write_locked():
+        if mat_path.exists():
+            with open(mat_path, "rb") as f:
+                data = tomllib.load(f)
         else:
-            lines.append(f"{k} = {v}")
+            data = {}
 
-    new_block = "\n".join(lines).rstrip()
-
-    if toml_path.exists():
-        text = toml_path.read_text(encoding="utf-8")
-    else:
-        text = "# Fitted MCMC posterior medians across pipeline stages\n\n"
-
-    # Match from section_header up to the next [section] header (or end of file)
-    pattern = re.compile(
-        rf"({re.escape(section_header)}.*?)(?=\n\[|\Z)",
-        re.DOTALL,
-    )
-    match = pattern.search(text)
-    if match:
-        matched_chunk = match.group(1)
-        remainder = text[match.end(1):]
-
-        # Pull any trailing comment/blank lines off the old section so they stay with the next section
-        lines_in_chunk = matched_chunk.splitlines()
-        trailing = []
-        while lines_in_chunk and (
-            lines_in_chunk[-1].strip().startswith("#") or lines_in_chunk[-1].strip() == ""
-        ):
-            trailing.append(lines_in_chunk.pop())
-        trailing.reverse()
-
-        # Drop leading blank lines before the next section's comment banner
-        while trailing and trailing[0].strip() == "":
-            trailing.pop(0)
-
-        if trailing:
-            if matched_chunk.endswith("\n"):
-                trailing.append("")
-            updated_text = text[:match.start(1)] + new_block + "\n\n" + "\n".join(trailing) + remainder
-        elif remainder:
-            updated_text = text[:match.start(1)] + new_block + "\n\n" + remainder.lstrip("\n")
+        v_node = data.setdefault(res, {}).setdefault(v_tag, {})
+        if st in PASS_SCOPED_STAGES:
+            v_node.setdefault(p_tag, {})[st] = clean_params
+            hdr = f"[{res}.{v_tag}.{p_tag}.{st}]"
         else:
-            updated_text = text[:match.start(1)] + new_block + "\n"
-    else:
-        sep = "" if text.endswith("\n\n") else ("\n" if text.endswith("\n") else "\n\n")
-        updated_text = text + sep + new_block + "\n"
+            v_node[st] = clean_params
+            hdr = f"[{res}.{v_tag}.{st}]"
 
-    toml_path.write_text(updated_text, encoding="utf-8")
-    print(f"[TOML SYNC] Updated {section_header} in {toml_path.name}")
+        rendered = _render_material_toml(mat, data)
+        tmp_path = mat_path.with_name(f".{mat_path.stem}.{os.getpid()}.tmp")
+        tmp_path.write_text(rendered, encoding="utf-8")
+        os.replace(tmp_path, mat_path)
+        print(f"[TOML SYNC] Updated {hdr} in {mat_path.name}")
+
+    if fcntl is not None:
+        with open(lock_path, "w") as lf:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+            try:
+                _write_locked()
+            finally:
+                fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+    else:
+        _write_locked()
+
 
 def get_fitted_stage_params(
-        stage_prefix,
-        mat=ACTIVE_MATERIAL,
-        res=ACTIVE_RES,
-        volt=ACTIVE_VOLTAGE,
+    stage_prefix,
+    mat=ACTIVE_MATERIAL,
+    res=ACTIVE_RES,
+    volt=ACTIVE_VOLTAGE,
+    pass_num=ACTIVE_PASS,
 ):
-    """Retrieves stored stage parameters for (stage_prefix, mat, res, volt)."""
+    """Retrieves stored stage parameters from Loss/Scripts/Params/<mat>.toml."""
+    st = _normalize_stage(stage_prefix)
     _, _, v_tag, _ = parse_voltage_spec(volt)
-    entry = (
-        FITTED_DATA.get(stage_prefix, {})
-        .get(mat, {})
-        .get(res, {})
-        .get(v_tag)
-    )
-    if entry is None:
-        raise KeyError(f"Missing [{stage_prefix}.{mat}.{res}.{v_tag}] in {FITTED_PARAMS_PATH}")
+    p_tag = f"Pass_{parse_pass_num(pass_num)}"
+
+    mat_path = get_material_params_path(mat)
+    data = _load_material_params(mat)
+    v_node = data.get(res, {}).get(v_tag)
+    if v_node is None:
+        raise KeyError(f"Missing [{res}.{v_tag}] in {mat_path}")
+
+    if st in PASS_SCOPED_STAGES:
+        entry = v_node.get(p_tag, {}).get(st)
+        if entry is None:
+            raise KeyError(f"Missing [{res}.{v_tag}.{p_tag}.{st}] in {mat_path}")
+    else:
+        entry = v_node.get(st)
+        if entry is None:
+            raise KeyError(f"Missing [{res}.{v_tag}.{st}] in {mat_path}")
+
     return dict(entry)
 
-def snapshot_config(target_dir, tag="run"):
-    """Copies config.toml (and fitted_params.toml if exists) into target_dir."""
+
+def snapshot_config(target_dir, tag="run", mat=ACTIVE_MATERIAL):
+    """Copies config.toml and the active material's Params/<mat>.toml into target_dir."""
     target = Path(target_dir)
     target.mkdir(parents=True, exist_ok=True)
     shutil.copy2(CONFIG_TOML_PATH, target / f"config_snapshot_{tag}.toml")
-    if FITTED_PARAMS_PATH.exists():
-        shutil.copy2(FITTED_PARAMS_PATH, target / f"fitted_params_snapshot_{tag}.toml")
-
-
+    mat_params = get_material_params_path(mat)
+    if mat_params.exists():
+        shutil.copy2(mat_params, target / f"{mat}_params_snapshot_{tag}.toml")
 
 if __name__ == "__main__":
     # Called by bas scripts: eval "$(python Loss/Scripts/project_config.py Compute)"
@@ -309,7 +444,7 @@ if __name__ == "__main__":
         logs_path = cfg["log_fit_dir"]
         outs_path = cfg["fit_dir"]
     elif mode in ("grid", "grids"):
-        logs_path = cfg["log_comp_dir"]
+        logs_path = cfg["log_grid_dir"]
         outs_path = cfg["data_dir"]
     else:
         logs_path = cfg["log_comp_dir"]

@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from schwimmbad import MPIPool
 from scipy.interpolate import RegularGridInterpolator
+from scipy.special import exp1
 
 # =====================================
 # 1. DIRECTORY & CONFIGURATION
@@ -69,13 +70,73 @@ VBIAS_FULL = (
     if "V_bias" in grid_archive
     else np.full(len(LOSS_FULL), float(cfg["V_bias"]), dtype=np.float64)
 )
+def _calc_tan_s0_env(Eb_array, A, B, C, D):
+    out = np.zeros_like(Eb_array, dtype=np.float64)
+    pos = Eb_array > 0.0
+    if np.any(pos):
+        u0 = D / Eb_array[pos]
+        u1 = u0 * np.exp(2.0 * C)
+        out[pos] = A * np.exp(B * 0.5 * (exp1(u0) - exp1(u1)))
+    return out
 
-Y_MEM_FULL = (
-    grid_archive["y_tau_mem"].astype(np.float64)
-    if "y_tau_mem" in grid_archive
-    else np.zeros_like(LOSS_FULL)
-)
-HAS_Y_MEM = ("y_tau_mem" in grid_archive) and bool(np.any(Y_MEM_FULL > 0.0))
+
+# Sync 1D y_S, y_tau_mem, and tan_S0 from the active pass (keeps shared s_grid.npz read-only)
+PROC_CSV = Path(cfg["processed_csv"])
+EB_FULL = grid_archive["dE_dt"].astype(np.float64)
+if PROC_CSV.exists():
+    df_proc = pd.read_csv(PROC_CSV)
+    df_proc.columns = df_proc.columns.str.strip()
+    df_v = (
+        df_proc["voltage"].astype(str).to_numpy()
+        if "voltage" in df_proc.columns
+        else np.full(len(df_proc), TARGET_VOLTAGES[0], dtype=str)
+    )
+    df_p = df_proc["power"].to_numpy(dtype=np.float64)
+    df_nu = df_proc["bias_frequency"].to_numpy(dtype=np.float64)
+    df_yS = df_proc["y_S"].to_numpy(dtype=np.float64)
+    df_mem = (
+        df_proc["y_tau_mem"].to_numpy(dtype=np.float64)
+        if "y_tau_mem" in df_proc.columns
+        else np.zeros(len(df_proc), dtype=np.float64)
+    )
+
+    LOSS_FULL = np.empty(len(PWR_FULL), dtype=np.float64)
+    Y_MEM_FULL = np.empty(len(PWR_FULL), dtype=np.float64)
+    for k in range(len(PWR_FULL)):
+        f_nu = float(NU_FULL[k])
+        hits = np.where(
+            (df_v == VOLT_FULL[k])
+            & (np.abs(df_p - PWR_FULL[k]) <= 0.25)
+            & (np.abs(df_nu - f_nu) <= max(0.05 * f_nu, 1e-6))
+        )[0]
+        if len(hits) == 0:
+            raise ValueError(
+                f"[{cfg['pass_tag']}] Missing ({VOLT_FULL[k]}, P={PWR_FULL[k]}, nu={f_nu}) in {PROC_CSV}"
+            )
+        LOSS_FULL[k] = float(np.median(df_yS[hits]))
+        Y_MEM_FULL[k] = float(np.median(df_mem[hits]))
+
+    s0_fit = get_fitted_stage_params("tan_s0_results")
+    TAN_S0_FULL = np.zeros(len(EB_FULL), dtype=np.float64)
+    for v_tag in np.unique(VOLT_FULL):
+        m = VOLT_FULL == v_tag
+        suffix = f"_{v_tag}" if f"log10_A_param_{v_tag}" in s0_fit else ""
+        TAN_S0_FULL[m] = _calc_tan_s0_env(
+            EB_FULL[m],
+            10.0 ** float(s0_fit[f"log10_A_param{suffix}"]),
+            float(s0_fit[f"B_param{suffix}"]),
+            float(s0_fit[f"C_param{suffix}"]),
+            10.0 ** float(s0_fit[f"log10_D_param{suffix}"]),
+        )
+    HAS_Y_MEM = bool(np.any(Y_MEM_FULL > 0.0))
+else:
+    Y_MEM_FULL = (
+        grid_archive["y_tau_mem"].astype(np.float64)
+        if "y_tau_mem" in grid_archive
+        else np.zeros_like(LOSS_FULL)
+    )
+    HAS_Y_MEM = ("y_tau_mem" in grid_archive) and bool(np.any(Y_MEM_FULL > 0.0))
+
 
 # Empirical per-(voltage, nu) unsaturated baseline from low-power points (eliminates tan_S0 envelope tilt)
 USE_EMPIRICAL_TAN_S0 = s_cfg.get("use_empirical_tan_s0", True)
