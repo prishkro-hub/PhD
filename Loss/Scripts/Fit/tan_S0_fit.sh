@@ -37,7 +37,7 @@ export OMPI_MCA_mtl="^ofi"
 # 6. Define Specific Output Logs
 LOG_FILE="${LOGS}/Tan_S0_Fit.log"
 
-echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME ---" > $LOG_FILE
+echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${ROUTE_TAG} | ${PASS_TAG}) ---" > $LOG_FILE
 
 # 6. Execute with MPI
 mpirun -np 33 --bind-to none python -u Loss/Scripts/Fit/tan_S0_fit.py >> $LOG_FILE 2>&1

@@ -27,6 +27,8 @@ FIT_DIR = cfg["fit_dir"]
 s0_cfg = cfg["tan_s0"]
 MIN_PWR = s0_cfg["pwr_min"]
 MAX_PWR = s0_cfg["pwr_max"]
+PRIOR_C_MEAN = float(s0_cfg.get("prior_c_mean", 5.5))
+PRIOR_C_STD = float(s0_cfg.get("prior_c_std", 1.0))
 
 # --- MCMC Hyperparameters ---
 N_DIM = 4
@@ -66,7 +68,7 @@ def log_probability(theta, data_Eb, data_loss, sigma_arr):
         return -np.inf
 
     # Soft Gaussian on C ~ 5.5 +/- 1.0 since C > 7 plateaus
-    log_prior_C = -0.5 * ((C - 5.5) / 1.0) ** 2
+    log_prior_C = -0.5 * ((C - PRIOR_C_MEAN) / PRIOR_C_STD) ** 2
 
     return -0.5 * chi2 + log_prior_C
 
@@ -102,7 +104,7 @@ def load_data(filepath):
 # 4. MCMC EXECUTION
 # =====================================
 def run_single_tan_s0_fit(pool, input_csv, backend_path, csv_path, tag_label):
-    print(f"\n--- STARTING TAN_S0 FIT [{tag_label}] ({input_csv.name}) ---", flush=True)
+    print(f"\n--- STARTING TAN_S0 FIT [{cfg['volt_tag']} -> {tag_label} | {cfg['pass_tag']}] ({input_csv.name}) ---", flush=True)
 
     backend = emcee.backends.HDFBackend(str(backend_path))
     backend.reset(N_WALKERS, N_DIM)

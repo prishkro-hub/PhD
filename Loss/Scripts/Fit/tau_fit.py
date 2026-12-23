@@ -254,7 +254,8 @@ if __name__ == "__main__":
             sys.exit(0)
 
         total_pts = sum(d["n_active"] for d in DATASETS)
-        mode_label = f"JOINT ({', '.join(TARGET_VOLTAGES)})" if IS_JOINT else f"SINGLE ({TARGET_VOLTAGES[0]})"
+        route_prefix = "HYBRID" if cfg["is_hybrid"] else ("JOINT" if IS_JOINT else "SINGLE")
+        mode_label = f"{route_prefix} ({', '.join(TARGET_VOLTAGES)})"
 
         print(f"--- STARTING BG + TAU-LOSS MCMC [{mode_label} | {cfg['pass_tag']}] ({SPATIAL_MODE}) ---", flush=True)
         for ds in DATASETS:

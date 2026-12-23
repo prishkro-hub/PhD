@@ -273,6 +273,7 @@ if __name__ == "__main__":
                 dE_dt=GLOBAL_EB,
                 loss_data=GLOBAL_LOSS,
                 tan0_data=GLOBAL_TAN_S0,
+                y_tau_mem=GLOBAL_Y_MEM,
                 E_ac=GLOBAL_E_AC,
                 n_ph=GLOBAL_NPH,
                 nu=GLOBAL_NU,

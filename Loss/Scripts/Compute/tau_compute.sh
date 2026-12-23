@@ -30,7 +30,7 @@ export OPENBLAS_CORETYPE=Haswell
 # 5. Define Specific Output Logs
 LOG_FILE="${LOGS}/Tau_Compute.log"
 
-echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${JOINT_VOLTAGES:-${ACTIVE_VOLTAGE:-config_default}}) ---" > "$LOG_FILE"
+echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${ROUTE_TAG} | ${PASS_TAG}) ---" > "$LOG_FILE"
 echo "Target Logs: ${LOGS} | Target Outputs: ${OUTPUTS}" >> "$LOG_FILE"
 
 # 6. Execute

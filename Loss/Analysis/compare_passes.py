@@ -4,8 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-SCRIPTS_DIR = Path(__file__).parents[1] / "Scripts"
-sys.path.insert(0, str(SCRIPTS_DIR))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from project_config import get_fitted_stage_params, get_paths
 
 
@@ -99,13 +98,23 @@ def compare_passes(p1=1, p2=2):
     print(f"PASS {p1} vs PASS {p2} CONVERGENCE AUDIT: {tag}")
     print("=" * 92)
 
+    stage_specs = [
+        ("tau_fit", cfg1["tau_chain"], cfg2["tau_chain"], ["p_val", "log_k1_MHz", "log_tan0", "log_tan_bg"]),
+    ]
+    if cfg1["is_hybrid"]:
+        for v_str in cfg1["voltages"]:
+            stage_specs.append(
+                (f"S_fit_{v_str}", cfg1["s_chains"][v_str], cfg2["s_chains"][v_str], ["p_val", "log_k1_MHz", "A_val"])
+            )
+    else:
+        stage_specs.append(
+            ("S_fit", cfg1["s_chain"], cfg2["s_chain"], ["p_val", "log_k1_MHz", "A_val"])
+        )
+
     audit_rows = []
-    for stage, chain_key, cols in [
-        ("tau_fit", "tau_chain", ["p_val", "log_k1_MHz", "log_tan0", "log_tan_bg"]),
-        ("S_fit", "s_chain", ["p_val", "log_k1_MHz", "A_val"]),
-    ]:
-        s1 = summarize_chain(cfg1[chain_key], cols)
-        s2 = summarize_chain(cfg2[chain_key], cols)
+    for stage, chain1, chain2, cols in stage_specs:
+        s1 = summarize_chain(chain1, cols)
+        s2 = summarize_chain(chain2, cols)
         if s1 is None or s2 is None:
             print(f"\n[{stage}] Missing chain CSV (Pass {p1}: {s1 is not None}, Pass {p2}: {s2 is not None})")
             continue

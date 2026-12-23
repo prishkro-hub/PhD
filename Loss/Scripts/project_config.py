@@ -27,12 +27,18 @@ ACTIVE_MATERIAL = os.environ.get("ACTIVE_MATERIAL", TOML_DATA["active"]["materia
 ACTIVE_RES = os.environ.get("ACTIVE_RES", TOML_DATA["active"]["resonator"])
 ACTIVE_SPATIAL_MODE = os.environ.get("ACTIVE_SPATIAL_MODE", TOML_DATA["active"]["spatial_mode"])
 
+_hybrid_env = os.environ.get("HYBRID_VOLTAGES", "").strip()
 _joint_env = os.environ.get("JOINT_VOLTAGES", "").strip()
-ACTIVE_VOLTAGE = (
-    _joint_env
-    if _joint_env
-    else os.environ.get("ACTIVE_VOLTAGE", TOML_DATA["active"]["voltage"])
-)
+if _hybrid_env:
+    ACTIVE_VOLTAGE = (
+        _hybrid_env
+        if _hybrid_env.lower().startswith("hybrid")
+        else f"Hybrid_{_hybrid_env}"
+    )
+elif _joint_env:
+    ACTIVE_VOLTAGE = _joint_env
+else:
+    ACTIVE_VOLTAGE = os.environ.get("ACTIVE_VOLTAGE", TOML_DATA["active"]["voltage"])
 
 
 def parse_pass_num(pass_num):
@@ -50,29 +56,56 @@ ACTIVE_PASS = parse_pass_num(
     os.environ.get("ACTIVE_PASS", TOML_DATA["active"].get("pass", 1))
 )
 
+
 def parse_voltage_spec(volt):
     """
-    Normalizes a single voltage ('5V') or joint spec ('3V+5V', '3V,5V', 'Joint_3V_5V', ['3V', '5V'])
-    into (is_joint, voltages_list, folder_tag, v_bias_or_None).
+    Normalizes a single ('5V'), joint ('3V+5V', 'Joint_3V_5V', ['3V', '5V']),
+    or hybrid ('Hybrid_3V_5V', 'Hybrid_3V+5V') voltage spec into:
+        (is_joint, voltages_list, folder_tag, v_bias_or_None).
+
+    In Hybrid mode (joint tau-TLS -> individual S-TLS), is_joint is True and
+    folder_tag carries the 'Hybrid_' prefix (e.g., 'Hybrid_3V_5V').
     """
+    is_hybrid = False
     if isinstance(volt, (list, tuple)):
         raw_parts = [str(v).strip() for v in volt if str(v).strip()]
     else:
         s = str(volt).strip()
-        if s.lower().startswith("joint_"):
+        if s.lower().startswith("hybrid_"):
+            is_hybrid = True
+            s = s[7:]
+        elif s.lower().startswith("hybrid:"):
+            is_hybrid = True
+            s = s[7:]
+        elif s.lower().startswith("joint_"):
             s = s[6:]
         raw_parts = [p for p in re.split(r"[,+_\s]+", s) if p]
 
     # Normalize to canonical '3V', '5V', ... and sort numerically so '5V+3V' == '3V+5V'
     nums_and_tags = sorted(
-        {(float(p.upper().replace("V", "")), f"{float(p.upper().replace('V', '')):g}V") for p in raw_parts},
+        {
+            (float(p.upper().replace("V", "")), f"{float(p.upper().replace('V', '')):g}V")
+            for p in raw_parts
+        },
         key=lambda x: x[0],
     )
     voltages = [tag for _, tag in nums_and_tags]
+    if is_hybrid and len(voltages) < 2:
+        raise ValueError(
+            f"Hybrid route requires at least 2 voltages (e.g. 'Hybrid_3V_5V' or HYBRID_VOLTAGES=3V+5V); got {volt!r}."
+        )
+
     is_joint = len(voltages) > 1
-    folder_tag = ("Joint_" + "_".join(voltages)) if is_joint else voltages[0]
+    if is_hybrid:
+        folder_tag = "Hybrid_" + "_".join(voltages)
+    elif is_joint:
+        folder_tag = "Joint_" + "_".join(voltages)
+    else:
+        folder_tag = voltages[0]
+
     v_bias = None if is_joint else nums_and_tags[0][0]
     return is_joint, voltages, folder_tag, v_bias
+
 
 # Hardware / Physics parameters tied to specific resonators
 RESONATOR_SPECS = TOML_DATA["resonators"]
@@ -88,10 +121,9 @@ def update_config_cutoff(new_cutoff_hz, mat=ACTIVE_MATERIAL, res=ACTIVE_RES, vol
 
     toml_text = CONFIG_TOML_PATH.read_text(encoding="utf-8")
 
-    # Locate the target [resonators.<mat>.<res>] block
     block_pattern = re.compile(
-        rf"(\[resonators\.{re.escape(mat)}\.{re.escape(res)}\].*?)(?=\n\[|\Z)", # type: ignore
-        re.DOTALL
+        rf"(\[resonators\.{re.escape(mat)}\.{re.escape(res)}\].*?)(?=\n\[|\Z)",  # type: ignore
+        re.DOTALL,
     )
     match = block_pattern.search(toml_text)
     if not match:
@@ -101,24 +133,20 @@ def update_config_cutoff(new_cutoff_hz, mat=ACTIVE_MATERIAL, res=ACTIVE_RES, vol
     volt_pattern = re.compile(rf'("{re.escape(volt_str)}"\s*=\s*)([0-9.eE+-]+)')
 
     if "nu_cut_hz" in block and volt_pattern.search(block):
-        # Update existing voltage key in-place
         new_block = volt_pattern.sub(rf"\g<1>{val_str}", block, count=1)
     elif "nu_cut_hz" in block:
-        # Insert new voltage key into existing inline table
         new_block = re.sub(
             r"(nu_cut_hz\s*=\s*\{[^}]*?)(\s*\})",
             rf'\1, "{volt_str}" = {val_str}\2',
             block,
-            count=1
+            count=1,
         )
     else:
-        # Append nu_cut_hz inline table to the resonator block
         new_block = block.rstrip() + f'\nnu_cut_hz = {{ "{volt_str}" = {val_str} }}\n'
 
-    updated_text = toml_text[:match.start(1)] + new_block + toml_text[match.end(1):]
+    updated_text = toml_text[: match.start(1)] + new_block + toml_text[match.end(1) :]
     CONFIG_TOML_PATH.write_text(updated_text, encoding="utf-8")
 
-    # Sync in-memory dictionary as well
     TOML_DATA["resonators"][mat][res].setdefault("nu_cut_hz", {})[volt_str] = round(float(new_cutoff_hz), 1)
     print(f"[CONFIG UPDATED] [resonators.{mat}.{res}] nu_cut_hz['{volt_str}'] = {val_str} Hz")
 
@@ -130,16 +158,24 @@ def get_paths(
     spatial=ACTIVE_SPATIAL_MODE,
     pass_num=ACTIVE_PASS,
 ):
-    """Dynamically builds all Data, Output, and Log paths for single or joint voltages."""
+    """Dynamically builds all Data, Output, and Log paths for single, joint, or hybrid routes."""
     assert volt is not None
     is_joint, voltages, volt_tag, v_bias = parse_voltage_spec(volt)
+    is_hybrid = volt_tag.startswith("Hybrid_")
+    route_mode = "hybrid" if is_hybrid else ("joint" if is_joint else "single")
     p_num = parse_pass_num(pass_num)
     pass_tag = f"Pass_{p_num}"
 
-    # 1. Base Paths (Data stays shared across passes)
+    # 1. Base Paths (Data/Grids stay shared across passes; Hybrid reuses Joint/per-voltage grids)
     res_data_dir = ROOT_DIR / "Data" / mat / res  # type: ignore
 
-    if is_joint:
+    if is_hybrid:
+        combo_dir = "_".join(voltages)  # e.g., "3V_5V"
+        data_dir = res_data_dir / "Joint" / combo_dir
+        out_base = ROOT_DIR / "Outputs" / mat / res / "Hybrid" / combo_dir  # type: ignore
+        log_base = ROOT_DIR / "Logs" / mat / res / "Hybrid" / combo_dir  # type: ignore
+        data_dir.mkdir(parents=True, exist_ok=True)
+    elif is_joint:
         combo_dir = "_".join(voltages)  # e.g., "3V_5V"
         data_dir = res_data_dir / "Joint" / combo_dir
         out_base = ROOT_DIR / "Outputs" / mat / res / "Joint" / combo_dir  # type: ignore
@@ -164,7 +200,7 @@ def get_paths(
 
     res_spec = RESONATOR_SPECS[mat][res]
 
-    # Cutoffs (applied per-voltage; joint fits load each voltage via get_paths(volt=v))
+    # Cutoffs (applied per-voltage; multi-voltage fits load each voltage via get_paths(volt=v))
     nu_cut_map = res_spec.get("nu_cut_hz", {})
     nu_cut_val = float(nu_cut_map.get(volt_tag, float("inf"))) if not is_joint else float("inf")
 
@@ -186,6 +222,8 @@ def get_paths(
         "resonator": res,
         "spec": res_spec,
         "is_joint": is_joint,
+        "is_hybrid": is_hybrid,
+        "route_mode": route_mode,
         "voltages": voltages,
         "volt_tag": volt_tag,
         "V_bias": v_bias,
@@ -216,12 +254,28 @@ def get_paths(
         "log_comp_dir": log_comp_dir,
         "log_fit_dir": log_fit_dir,
         "processed_csv": comp_dir / "processed_compute.csv",
+        "processed_csvs": {
+            v: (comp_dir / f"processed_compute_{v}.csv" if is_joint else comp_dir / "processed_compute.csv")
+            for v in voltages
+        },
         "final_csv": comp_dir / "final_results.csv",
+        "final_csvs": {
+            v: (comp_dir / f"final_results_{v}.csv" if is_joint else comp_dir / "final_results.csv")
+            for v in voltages
+        },
 
         "tau_backend": fit_dir / f"tau_fit_{spatial}.h5",
         "tau_chain": fit_dir / f"tau_fit_{spatial}.csv",
         "s_backend": fit_dir / f"S_fit_{spatial}.h5",
         "s_chain": fit_dir / f"S_fit_{spatial}.csv",
+        "s_backends": {
+            v: (fit_dir / f"S_fit_{spatial}_{v}.h5" if is_hybrid else fit_dir / f"S_fit_{spatial}.h5")
+            for v in voltages
+        },
+        "s_chains": {
+            v: (fit_dir / f"S_fit_{spatial}_{v}.csv" if is_hybrid else fit_dir / f"S_fit_{spatial}.csv")
+            for v in voltages
+        },
 
         "pass_num": p_num,
         "pass_tag": pass_tag,
@@ -229,6 +283,7 @@ def get_paths(
         "comparison_root": comparison_root,
         "comparison_dir": comparison_dir,
     }
+
 
 PARAMS_DIR = SCRIPTS_DIR / "Params"
 
@@ -259,12 +314,17 @@ def _res_sort_key(res_name):
 
 
 def _volt_sort_key(v_tag):
-    """Matches Obsidian order: 3V -> 5V -> Joint_3V_5V -> 10V -> Joint_3V_5V_10V."""
+    """Matches Obsidian order: 3V -> 5V -> Joint_3V_5V -> Hybrid_3V_5V -> 10V."""
     s = str(v_tag)
-    is_joint = 1 if s.startswith("Joint_") else 0
+    if s.startswith("Hybrid_"):
+        route_rank = 2
+    elif s.startswith("Joint_"):
+        route_rank = 1
+    else:
+        route_rank = 0
     nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", s)]
     max_v = max(nums) if nums else float("inf")
-    return (max_v, is_joint, len(nums), s)
+    return (max_v, route_rank, len(nums), s)
 
 
 def _fmt_toml_value(v):
@@ -344,10 +404,12 @@ def save_fitted_stage_params(
     volt=ACTIVE_VOLTAGE,
     pass_num=ACTIVE_PASS,
     toml_path=None,
+    merge=False,
 ):
     """
     Atomically updates [<res>.<v_tag>.<Pass_p>.<stage>] (or [<res>.<v_tag>.tan_tau0])
     inside Loss/Scripts/Params/<mat>.toml in canonical Obsidian order.
+    Set merge=True to update keys incrementally (e.g., saving 3V then 5V in Hybrid mode).
     """
     st = _normalize_stage(stage_prefix)
     _, _, v_tag, _ = parse_voltage_spec(volt)
@@ -357,12 +419,12 @@ def save_fitted_stage_params(
     mat_path.parent.mkdir(parents=True, exist_ok=True)
     lock_path = mat_path.with_suffix(".toml.lock")
 
-    clean_params = {
-        ("log10_GS_MHz" if k == "log_10_GS_MHz" else k): (
+    clean_params = {}
+    for k, v in params_dict.items():
+        clean_k = re.sub(r"^log_10_GS_MHz", "log10_GS_MHz", str(k))
+        clean_params[clean_k] = (
             float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else v
         )
-        for k, v in params_dict.items()
-    }
 
     def _write_locked():
         if mat_path.exists():
@@ -373,10 +435,21 @@ def save_fitted_stage_params(
 
         v_node = data.setdefault(res, {}).setdefault(v_tag, {})
         if st in PASS_SCOPED_STAGES:
-            v_node.setdefault(p_tag, {})[st] = clean_params
+            p_node = v_node.setdefault(p_tag, {})
+            if merge and isinstance(p_node.get(st), dict):
+                merged = dict(p_node[st])
+                merged.update(clean_params)
+                p_node[st] = merged
+            else:
+                p_node[st] = clean_params
             hdr = f"[{res}.{v_tag}.{p_tag}.{st}]"
         else:
-            v_node[st] = clean_params
+            if merge and isinstance(v_node.get(st), dict):
+                merged = dict(v_node[st])
+                merged.update(clean_params)
+                v_node[st] = merged
+            else:
+                v_node[st] = clean_params
             hdr = f"[{res}.{v_tag}.{st}]"
 
         rendered = _render_material_toml(mat, data)
@@ -435,8 +508,9 @@ def snapshot_config(target_dir, tag="run", mat=ACTIVE_MATERIAL):
     if mat_params.exists():
         shutil.copy2(mat_params, target / f"{mat}_params_snapshot_{tag}.toml")
 
+
 if __name__ == "__main__":
-    # Called by bas scripts: eval "$(python Loss/Scripts/project_config.py Compute)"
+    # Called by bash scripts: eval "$(python Loss/Scripts/project_config.py Compute)"
     mode = sys.argv[1].strip().lower() if len(sys.argv) > 1 else "compute"
     cfg = get_paths()
 
@@ -452,3 +526,5 @@ if __name__ == "__main__":
 
     print(f'export LOGS="{logs_path}"')
     print(f'export OUTPUTS="{outs_path}"')
+    print(f'export ROUTE_TAG="{cfg["volt_tag"]}"')
+    print(f'export PASS_TAG="{cfg["pass_tag"]}"')

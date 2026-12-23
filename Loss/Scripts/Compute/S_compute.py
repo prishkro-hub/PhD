@@ -20,12 +20,12 @@ from project_config import get_fitted_stage_params, get_paths, snapshot_config
 
 cfg = get_paths()
 IS_JOINT = cfg["is_joint"]
+IS_HYBRID = cfg["is_hybrid"]
 TARGET_VOLTAGES = cfg["voltages"]
 COMP_DIR = cfg["comp_dir"]
 INPUT_FILE = cfg["processed_csv"]
 OUTPUT_FILE = cfg["final_csv"]
 SPATIAL_MODE = cfg["spatial_mode"]
-NU_CUT = float(cfg.get("sweep_cut_VHz", 1650.0))
 
 # Solver config
 slv_cfg = cfg["solver"]
@@ -36,12 +36,9 @@ N_GRAZ = int(slv_cfg.get("n_graz", 16))
 F0_GHZ = resolve_f0_ghz(cfg)
 E0_RAD_NS = 2.0 * np.pi * F0_GHZ
 
-# Load fitted S-TLS and tan_S0 parameters from fitted_params.toml
+# Load fitted S-TLS and tan_S0 parameters from Params/<Material>.toml
 S0_FIT = get_fitted_stage_params("tan_s0_results")
 S_FIT = get_fitted_stage_params("s_tls_results")
-
-P_BEST = float(S_FIT["p_s_D"])
-K1_BEST = 10.0 ** (float(S_FIT["log10_GS_MHz"]) - 3.0)  # MHz -> GHz
 
 # =====================================
 # 2. QUADRATURE & SPATIAL FIELD NODES
@@ -52,7 +49,7 @@ E_vac = SPATIAL["E_vac"]
 
 
 # =====================================
-# 3. TAN_S0 ENVELOPE & EXECUTION
+# 3. PARAMETER HELPERS & EXECUTION
 # =====================================
 def get_tan_s0_abcd(s0_fit_dict, volt_str=None):
     suffix = f"_{volt_str}" if (volt_str and f"log10_A_param_{volt_str}" in s0_fit_dict) else ""
@@ -64,10 +61,25 @@ def get_tan_s0_abcd(s0_fit_dict, volt_str=None):
     )
 
 
-def get_a_scale(s_fit_dict, volt_str=None):
-    if volt_str and f"A_val_{volt_str}" in s_fit_dict:
-        return float(s_fit_dict[f"A_val_{volt_str}"])
-    return float(s_fit_dict.get("A_val", 1.0))
+def get_s_params(s_fit_dict, volt_str=None):
+    """
+    Returns (p_S_D, k1_GHz, A_val) for volt_str.
+    Uses per-voltage keys (p_s_D_3V, log10_GS_MHz_3V, A_val_3V) in Hybrid mode,
+    and falls back cleanly to shared keys (p_s_D, log10_GS_MHz, A_val) in Single/Joint mode.
+    """
+    suffix = f"_{volt_str}" if (volt_str and f"p_s_D_{volt_str}" in s_fit_dict) else ""
+    p_val = float(s_fit_dict[f"p_s_D{suffix}"])
+    g_key = f"log10_GS_MHz{suffix}"
+    if g_key not in s_fit_dict and f"log_10_GS_MHz{suffix}" in s_fit_dict:
+        g_key = f"log_10_GS_MHz{suffix}"
+    k1_ghz = 10.0 ** (float(s_fit_dict[g_key]) - 3.0)  # MHz -> GHz
+    a_val = float(
+        s_fit_dict.get(
+            f"A_val_{volt_str}",
+            s_fit_dict.get(f"A_val{suffix}", s_fit_dict.get("A_val", 1.0)),
+        )
+    )
+    return p_val, k1_ghz, a_val
 
 
 def calc_tan_s0(Eb_array, A, B, C, D):
@@ -84,13 +96,13 @@ if __name__ == "__main__":
     start_time = time.time()
     snapshot_config(COMP_DIR, tag="S_compute")
 
-    mode_label = f"JOINT ({', '.join(TARGET_VOLTAGES)})" if IS_JOINT else f"SINGLE ({TARGET_VOLTAGES[0]})"
+    route_prefix = "HYBRID" if IS_HYBRID else ("JOINT" if IS_JOINT else "SINGLE")
+    mode_label = f"{route_prefix} ({', '.join(TARGET_VOLTAGES)}) | {cfg['pass_tag']}"
     print(
         f"--- STARTING S COMPUTE [{mode_label}] ({SPATIAL_MODE} | Domain-Split DblHyp CN) ---",
         flush=True,
     )
     print(
-        f"Parameters: p_S={P_BEST:.4f} D, G_S={K1_BEST*1e3:.4f} MHz | "
         f"f0={F0_GHZ:.6f} GHz | N_quad={N_QUAD} (+{N_GRAZ} grazing)",
         flush=True,
     )
@@ -132,24 +144,33 @@ if __name__ == "__main__":
     vbias_v = vbias_data[valid_mask]
     eac_v = E_vac * np.sqrt(n_v)
 
-    unit_loss = compute_unit_loss_curve(
-        P_BEST,
-        K1_BEST,
-        E0_RAD_NS,
-        eb_v,
-        eac_v,
-        QUAD,
-        SPATIAL,
-        nn_val=NN,
-    )
-
+    unit_loss = np.zeros_like(eb_v)
     tan_s0_v = np.zeros_like(eb_v)
     a_scale_v = np.ones_like(eb_v)
-    for v_tag in np.unique(volt_v):
+
+    for v_tag in TARGET_VOLTAGES:
         m = volt_v == v_tag
+        if not np.any(m):
+            continue
+        p_best_v, k1_best_v, a_val_v = get_s_params(S_FIT, v_tag)
         A, B, C, D = get_tan_s0_abcd(S0_FIT, v_tag)
+        print(
+            f"  [{v_tag}] N={int(np.sum(m))} | p_S={p_best_v:.4f} D, "
+            f"G_S={k1_best_v*1e3:.2f} MHz, A={a_val_v:.4f}",
+            flush=True,
+        )
+        unit_loss[m] = compute_unit_loss_curve(
+            p_best_v,
+            k1_best_v,
+            E0_RAD_NS,
+            eb_v[m],
+            eac_v[m],
+            QUAD,
+            SPATIAL,
+            nn_val=NN,
+        )
         tan_s0_v[m] = calc_tan_s0(eb_v[m], A, B, C, D)
-        a_scale_v[m] = get_a_scale(S_FIT, v_tag)
+        a_scale_v[m] = a_val_v
 
     s_loss = a_scale_v * tan_s0_v * unit_loss
 

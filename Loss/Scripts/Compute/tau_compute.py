@@ -97,7 +97,8 @@ if __name__ == "__main__":
     start_time = time.time()
     snapshot_config(COMP_DIR, tag="tau_compute")
 
-    mode_label = f"JOINT ({', '.join(TARGET_VOLTAGES)})" if IS_JOINT else f"SINGLE ({TARGET_VOLTAGES[0]})"
+    route_prefix = "HYBRID" if cfg["is_hybrid"] else ("JOINT" if IS_JOINT else "SINGLE")
+    mode_label = f"{route_prefix} ({', '.join(TARGET_VOLTAGES)}) | {cfg['pass_tag']}"
     print(
         f"--- STARTING TAU COMPUTE [{mode_label}] ({SPATIAL_MODE} | Domain-Split DblHyp CN) ---",
         flush=True,
