@@ -80,9 +80,8 @@ def _calc_tan_s0_env(Eb_array, A, B, C, D):
     return out
 
 
-# Sync 1D y_S, y_tau_mem, and tan_S0 from the active pass (keeps shared s_grid.npz read-only)
+# Sync 1D y_S, y_tau_mem, dE_dt, and tan_S0 from the active pass (keeps shared s_grid.npz read-only)
 PROC_CSV = Path(cfg["processed_csv"])
-EB_FULL = grid_archive["dE_dt"].astype(np.float64)
 if PROC_CSV.exists():
     df_proc = pd.read_csv(PROC_CSV)
     df_proc.columns = df_proc.columns.str.strip()
@@ -94,6 +93,7 @@ if PROC_CSV.exists():
     df_p = df_proc["power"].to_numpy(dtype=np.float64)
     df_nu = df_proc["bias_frequency"].to_numpy(dtype=np.float64)
     df_yS = df_proc["y_S"].to_numpy(dtype=np.float64)
+    df_eb = df_proc["dE_dt"].to_numpy(dtype=np.float64)
     df_mem = (
         df_proc["y_tau_mem"].to_numpy(dtype=np.float64)
         if "y_tau_mem" in df_proc.columns
@@ -102,6 +102,7 @@ if PROC_CSV.exists():
 
     LOSS_FULL = np.empty(len(PWR_FULL), dtype=np.float64)
     Y_MEM_FULL = np.empty(len(PWR_FULL), dtype=np.float64)
+    EB_FULL = np.empty(len(PWR_FULL), dtype=np.float64)
     for k in range(len(PWR_FULL)):
         f_nu = float(NU_FULL[k])
         hits = np.where(
@@ -115,6 +116,7 @@ if PROC_CSV.exists():
             )
         LOSS_FULL[k] = float(np.median(df_yS[hits]))
         Y_MEM_FULL[k] = float(np.median(df_mem[hits]))
+        EB_FULL[k] = float(np.median(df_eb[hits]))
 
     s0_fit = get_fitted_stage_params("tan_s0_results")
     TAN_S0_FULL = np.zeros(len(EB_FULL), dtype=np.float64)
@@ -129,6 +131,11 @@ if PROC_CSV.exists():
             10.0 ** float(s0_fit[f"log10_D_param{suffix}"]),
         )
     HAS_Y_MEM = bool(np.any(Y_MEM_FULL > 0.0))
+elif cfg["pass_num"] > 1:
+    raise FileNotFoundError(
+        f"[{cfg['pass_tag']}] Expected active-pass processed_compute.csv at {PROC_CSV}; "
+        "run tau_compute.py for this pass before S_fit.py."
+    )
 else:
     Y_MEM_FULL = (
         grid_archive["y_tau_mem"].astype(np.float64)
@@ -136,7 +143,6 @@ else:
         else np.zeros_like(LOSS_FULL)
     )
     HAS_Y_MEM = ("y_tau_mem" in grid_archive) and bool(np.any(Y_MEM_FULL > 0.0))
-
 
 # Empirical per-(voltage, nu) unsaturated baseline from low-power points (eliminates tan_S0 envelope tilt)
 USE_EMPIRICAL_TAN_S0 = s_cfg.get("use_empirical_tan_s0", True)
@@ -285,7 +291,7 @@ if __name__ == "__main__":
 
         mode_label = f"JOINT ({', '.join(ACTIVE_VOLTS)})" if IS_JOINT else f"SINGLE ({ACTIVE_VOLTS[0]})"
         print(
-            f"--- STARTING HIGH-POWER S-LOSS MCMC [{mode_label}] ({SPATIAL_MODE}), "
+            f"--- STARTING HIGH-POWER S-LOSS MCMC [{mode_label} | {cfg["pass_tag"]}] ({SPATIAL_MODE}), "
             f"Powers [{PWR_MIN:.0f}, {PWR_MAX:.0f}] dBm, N={len(LOSS_DATA)}/{len(LOSS_FULL)} ---",
             flush=True,
         )

@@ -41,7 +41,7 @@ S0_FIT = get_fitted_stage_params("tan_s0_results")
 S_FIT = get_fitted_stage_params("s_tls_results")
 
 P_BEST = float(S_FIT["p_s_D"])
-K1_BEST = 10.0 ** (float(S_FIT["log_10_GS_MHz"]) - 3.0)  # MHz -> GHz
+K1_BEST = 10.0 ** (float(S_FIT["log10_GS_MHz"]) - 3.0)  # MHz -> GHz
 
 # =====================================
 # 2. QUADRATURE & SPATIAL FIELD NODES

@@ -4,7 +4,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+SCRIPTS_DIR = Path(__file__).parents[1] / "Scripts"
+sys.path.insert(0, str(SCRIPTS_DIR))
 from project_config import get_fitted_stage_params, get_paths
 
 

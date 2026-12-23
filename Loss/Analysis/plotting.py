@@ -364,7 +364,7 @@ def build_fit_param_subtitle(tau_fit, s_fit, volt_str=None):
         parts.append(rf"$p_\tau={p_t:.1f}$ D, $\Gamma_1^\tau={g_t:.2f}$ MHz")
     if s_fit:
         p_s = float(s_fit["p_s_D"])
-        g_s = 10.0 ** float(s_fit["log_10_GS_MHz"])
+        g_s = 10.0 ** float(s_fit["log10_GS_MHz"])
         a_key = f"A_val_{volt_str}" if (volt_str and f"A_val_{volt_str}" in s_fit) else "A_val"
         a_v = float(s_fit.get(a_key, 1.0))
         parts.append(rf"$p_S={p_s:.1f}$ D, $\Gamma_1^S={g_s*1e-3:.2f}$ GHz, $A={a_v:.3f}$")
