@@ -12,7 +12,7 @@
 source ~/.bashrc
 conda activate freq_shift_env
 
-# 2. Fetch & setup Logs/Outputs from config
+# 2. Fetch & setup Logs/Outputs from config (per-voltage ACTIVE_VOLTAGE=3V or 5V)
 eval "$(python Loss/Scripts/project_config.py Compute)"
 mkdir -p "${LOGS}" "${OUTPUTS}"
 
@@ -30,13 +30,17 @@ export OPENBLAS_CORETYPE=Haswell
 # 5. Define Specific Output Log
 LOG_FILE="${LOGS}/Bloch_Benchmark.log"
 
-echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${ROUTE_TAG} | ${PASS_TAG} | THREADS=$NUMBA_NUM_THREADS) ---" > "$LOG_FILE"
+echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${ROUTE_TAG} | ${PASS_TAG} | PARAMS_FROM=${PARAMS_FROM:-self} | THREADS=$NUMBA_NUM_THREADS) ---" > "$LOG_FILE"
 echo "Target Logs: ${LOGS} | Target Outputs: ${OUTPUTS}" >> "$LOG_FILE"
 
-# 6. Execute (forwards optional PARAMS_FROM env var and any CLI flags)
+# 6. Execute (forwards optional PARAMS_FROM and GAMMA_ENV_MHZ env vars + any CLI flags)
+#    Tip for qsub -v: use '+' to pass multiple gamma_env values safely, e.g. GAMMA_ENV_MHZ=0.0+0.15+0.30
 EXTRA_ARGS=()
 if [ -n "${PARAMS_FROM:-}" ]; then
     EXTRA_ARGS+=(--params-from "${PARAMS_FROM}")
+fi
+if [ -n "${GAMMA_ENV_MHZ:-}" ]; then
+    EXTRA_ARGS+=(--gamma-env "${GAMMA_ENV_MHZ}")
 fi
 
 python -u Loss/Analysis/benchmark_solver.py "${EXTRA_ARGS[@]}" "$@" >> "$LOG_FILE" 2>&1

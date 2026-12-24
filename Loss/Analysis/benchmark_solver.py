@@ -1,4 +1,5 @@
 import argparse
+import re
 import sys
 import time
 from pathlib import Path
@@ -20,15 +21,37 @@ from bloch_solver import (
     V_COEFF,
     build_quadrature,
     eval_unit_loss_curve_mode,
+    eval_unit_loss_curve_periodic,
     load_spatial_nodes,
     resolve_f0_ghz,
 )
 from project_config import get_fitted_stage_params, get_paths
 
 
+def format_gamma_key(g_mhz: float) -> str:
+    """Deterministic CSV column suffix for gamma_env [MHz], e.g. 0.0 -> 'g0', 0.15 -> 'g0p15'."""
+    if abs(g_mhz) < 1e-12:
+        return "g0"
+    s = f"{g_mhz:g}".replace(".", "p").replace("-", "m")
+    return f"g{s}"
+
+
+def parse_gamma_list(raw_items):
+    """Parses CLI --gamma-env tokens (supports spaces, commas, '+', or ':')."""
+    out = []
+    for item in raw_items:
+        for tok in re.split(r"[,+:\s]+", str(item).strip()):
+            if tok:
+                val = float(tok)
+                if val < 0.0:
+                    raise ValueError(f"gamma_env must be >= 0 MHz, got {val}")
+                out.append(val)
+    return sorted({round(v, 8) for v in out})
+
+
 def parse_args():
     p = argparse.ArgumentParser(
-        description="Benchmark centralized bloch_solver.py across full tau-TLS drive power tiers."
+        description="Benchmark centralized bloch_solver.py (Modes 0-4, including Periodic Oscillating-Sweep)."
     )
     p.add_argument("--volt", default=None, help="Target single voltage dataset to evaluate (e.g. 5V or 3V).")
     p.add_argument(
@@ -43,14 +66,26 @@ def parse_args():
     p.add_argument("--p-max", type=float, default=-11.0, help="Maximum drive power (dBm) for tiered analysis (default: -11).")
     p.add_argument("--p-step", type=float, default=5.0, help="Drive power increment (dBm) for curve selection (default: 5).")
     p.add_argument(
+        "--gamma-env",
+        type=str,
+        nargs="+",
+        default=["0.0", "0.15", "0.30"],
+        help="Inter-crossing environmental reset rates Gamma_env [MHz] for Mode 4 periodic runs (default: 0.0 0.15 0.30).",
+    )
+    p.add_argument(
         "--skip-clamp",
         action="store_true",
         help="Skip the non-inverting valley-clamp (mode=3) check when computing fresh.",
     )
     p.add_argument(
+        "--skip-periodic",
+        action="store_true",
+        help="Skip Mode 4 (Periodic Oscillating-Sweep) runs when computing fresh.",
+    )
+    p.add_argument(
         "--from-csv",
         action="store_true",
-        help="Load existing Solver_Benchmark_<volt>.csv and regenerate power-tiered tables and plots immediately.",
+        help="Load existing Solver_Benchmark_<volt>.csv and regenerate power-tiered & periodic tables and plots immediately.",
     )
     return p.parse_args()
 
@@ -135,7 +170,22 @@ def compute_metrics(arr_a, arr_b, mask):
     }
 
 
-def print_power_tables(df_res, tiers, v_bias, sweep_cut, has_clamp):
+def detect_periodic_columns(df_res):
+    """Discovers periodic columns saved in Solver_Benchmark CSV, sorted by gamma_env [MHz]."""
+    specs = []
+    for col in df_res.columns:
+        if col.startswith("y_tau_periodic_"):
+            gtag = col.replace("y_tau_periodic_", "")
+            g_str = gtag[1:].replace("p", ".").replace("m", "-") if gtag.startswith("g") else gtag
+            try:
+                g_mhz = float(g_str)
+            except ValueError:
+                g_mhz = 0.0
+            specs.append((g_mhz, gtag, col, f"y_S_periodic_{gtag}"))
+    return sorted(specs, key=lambda x: x[0])
+
+
+def print_power_tables(df_res, tiers, v_bias, sweep_cut, has_clamp, periodic_specs):
     power = df_res["power"].to_numpy()
     nu = df_res["bias_frequency"].to_numpy()
     n_ph = df_res["n_ph"].to_numpy()
@@ -181,6 +231,18 @@ def print_power_tables(df_res, tiers, v_bias, sweep_cut, has_clamp):
                         f"{mc['min']:+8.4f} .. {mc['max']:+8.4f}   | {mc['pt_rel']:6.2f}%",
                         flush=True,
                     )
+        for g_mhz, _, col_tau, _ in periodic_specs:
+            y_per = df_res[col_tau].to_numpy()
+            tag = f"  [per g={g_mhz:g}-Dbl]"
+            for w_name, w_mask in [("ALL nu", t_mask), ("TAU cut", t_mask & tau_mask), ("nu>=10k", t_mask & high_nu_mask)]:
+                mp_d = compute_metrics(y_per, y_hyp1, w_mask)
+                if mp_d is not None:
+                    print(
+                        f"{tag:<22s} | {w_name:<8s} | {mp_d['n']:>4d} | "
+                        f"{'--':<18s} | {mp_d['rms']:.4f} / {mp_d['max_abs']:.4f}   | "
+                        f"{mp_d['min']:+8.4f} .. {mp_d['max']:+8.4f}   | {mp_d['pt_rel']:6.2f}%",
+                        flush=True,
+                    )
         print("-" * len(header), flush=True)
 
     print("\n=== PER-POWER BREAKDOWN (~5 dBm STEPS) ===", flush=True)
@@ -211,11 +273,95 @@ def print_power_tables(df_res, tiers, v_bias, sweep_cut, has_clamp):
             )
 
 
-def generate_tiered_plots(df_res, tiers, cfg, volt_tag, param_label, v_bias, E_mean, sweep_cut, plots_dir):
+def print_periodic_diagnostics(df_res, tan_bg, periodic_specs):
+    """Prints model-free -11 dBm y_tau bounds and normalized high-nu y_S / tan_S0 tables."""
+    if not periodic_specs:
+        return
+
+    power = df_res["power"].to_numpy()
+    nu = df_res["bias_frequency"].to_numpy()
+    y_exp = df_res["y_exp"].to_numpy()
+    y_pure = df_res["y_tau_pure_cn"].to_numpy()
+    y_dbl = df_res["y_tau_dbl_hyp_1x"].to_numpy()
+    yS_dbl = df_res["y_S_dbl_hyp_1x"].to_numpy()
+
+    uniq_nu = np.sort(np.unique(nu))
+    tan_s0_emp = {}
+    for fnu in uniq_nu:
+        m_lo = np.isclose(nu, fnu) & (power <= -60.0)
+        if np.any(m_lo):
+            tan_s0_emp[fnu] = max(float(np.median(yS_dbl[m_lo])), 0.0)
+
+    hi_pwrs = np.unique(power[(power >= -15.5) & (power <= -10.5)])
+    if len(hi_pwrs) > 0:
+        p_hi = float(hi_pwrs[-1])
+        m_hi = np.isclose(power, p_hi)
+        per_hdrs = " | ".join(f"Per({g:g}M)" for g, _, _, _ in periodic_specs)
+        print(f"\n=== PERIODIC MODEL-FREE BOUNDS AT P = {p_hi:.1f} dBm [ppm] ===", flush=True)
+        print(
+            f"  {'nu (Hz)':>9s} | {'y_exp-bg':>8s} | {'Allowed y_tau':>15s} | "
+            f"{'PureCN':>6s} | {'DblHyp':>6s} | {per_hdrs} | Flag",
+            flush=True,
+        )
+        print("  " + "-" * (68 + 13 * len(periodic_specs)), flush=True)
+        for fnu in uniq_nu:
+            m = m_hi & np.isclose(nu, fnu)
+            if not np.any(m):
+                continue
+            idx = int(np.where(m)[0][0])
+            tot_exc = (y_exp[idx] - tan_bg) * 1e6
+            t0_ppm = tan_s0_emp.get(fnu, 0.0) * 1e6
+            lo_b = max(tot_exc - t0_ppm, 0.0)
+            hi_b = max(tot_exc, 0.0)
+            lp = y_pure[idx] * 1e6
+            ld = y_dbl[idx] * 1e6
+            pvals = [df_res[col_t].to_numpy()[idx] * 1e6 for _, _, col_t, _ in periodic_specs]
+            p_str = " | ".join(f"{v:9.2f}" for v in pvals)
+            flags = []
+            if ld > hi_b + 0.05:
+                flags.append("Dbl>MAX")
+            if pvals[0] < lo_b - 0.05:
+                flags.append("Per0<MIN")
+            print(
+                f"  {fnu:9.1f} | {tot_exc:8.2f} | [{lo_b:5.2f}, {hi_b:5.2f}] | "
+                f"{lp:6.2f} | {ld:6.2f} | {p_str} | {' '.join(flags)}",
+                flush=True,
+            )
+
+    target_nus = [187382.0, 432876.0, 1000000.0]
+    target_pwrs = [-35.0, -27.0, -21.0, -15.0, -11.0]
+    per_hdrs = " | ".join(f"Per({g:g}M)" for g, _, _, _ in periodic_specs)
+    print("\n=== HIGH-FREQUENCY RECOVERED y_S / tan_S0_emp ACROSS SOLVER MODES ===", flush=True)
+    for tnu in target_nus:
+        fnu = float(uniq_nu[np.argmin(np.abs(uniq_nu - tnu))])
+        if abs(fnu - tnu) / tnu > 0.15:
+            continue
+        t0 = tan_s0_emp.get(fnu, 0.0)
+        if t0 <= 1e-9:
+            continue
+        print(f"  [nu = {fnu*1e-3:6.1f} kHz | empirical tan_S0 = {t0*1e6:.2f} ppm]", flush=True)
+        print(f"    {'P (dBm)':>7s} | {'n_ph':>9s} | {'PureCN':>7s} | {'DblHyp':>7s} | {per_hdrs}", flush=True)
+        for tp in target_pwrs:
+            m = np.isclose(nu, fnu) & np.isclose(power, tp, atol=0.5)
+            if not np.any(m):
+                continue
+            idx = int(np.where(m)[0][0])
+            nph_v = float(df_res["n_ph"].to_numpy()[idx])
+            r_pure = float(df_res["y_S_pure_cn"].to_numpy()[idx]) / t0
+            r_dbl = float(df_res["y_S_dbl_hyp_1x"].to_numpy()[idx]) / t0
+            r_pers = [float(df_res[col_s].to_numpy()[idx]) / t0 for _, _, _, col_s in periodic_specs]
+            p_str = " | ".join(f"{rv:9.3f}" for rv in r_pers)
+            print(f"    {power[idx]:7.1f} | {nph_v:9.2e} | {r_pure:7.3f} | {r_dbl:7.3f} | {p_str}", flush=True)
+
+
+def generate_tiered_plots(
+    df_res, tiers, cfg, volt_tag, param_label, v_bias, E_mean, sweep_cut, tan_bg, periodic_specs, plots_dir
+):
     power = df_res["power"].to_numpy()
     nu = df_res["bias_frequency"].to_numpy()
     n_ph = df_res["n_ph"].to_numpy()
     Eb = df_res["dE_dt"].to_numpy()
+    y_exp = df_res["y_exp"].to_numpy()
     y_hyb = df_res["y_tau_hybrid"].to_numpy()
     y_pure = df_res["y_tau_pure_cn"].to_numpy()
     y_hyp = df_res["y_tau_dbl_hyp_1x"].to_numpy()
@@ -312,6 +458,10 @@ def generate_tiered_plots(df_res, tiers, cfg, volt_tag, param_label, v_bias, E_m
 
     all_tier_pwrs = np.sort(np.concatenate([t["all_powers"] for t in tiers]))
     rms_all, max_all, rms_tau, max_tau, rms_pure = [], [], [], [], []
+    rms_per0 = []
+    per0_col = periodic_specs[0][2] if periodic_specs else None
+    y_per0 = df_res[per0_col].to_numpy() if per0_col else None
+
     for p_val in all_tier_pwrs:
         pm = np.isclose(power, p_val)
         ma = compute_metrics(y_hyp, y_hyb, pm)
@@ -322,6 +472,9 @@ def generate_tiered_plots(df_res, tiers, cfg, volt_tag, param_label, v_bias, E_m
         rms_tau.append(mt["rms"] if mt else np.nan)
         max_tau.append(mt["max_abs"] if mt else np.nan)
         rms_pure.append(mp["rms"] if mp else np.nan)
+        if y_per0 is not None:
+            mper = compute_metrics(y_per0, y_hyp, pm)
+            rms_per0.append(mper["rms"] if mper else np.nan)
 
     for tier, tc in zip(tiers, tier_colors):
         ax2.axvspan(tier["lo"], tier["hi"], color=tc, alpha=0.07)
@@ -331,16 +484,19 @@ def generate_tiered_plots(df_res, tiers, cfg, volt_tag, param_label, v_bias, E_m
     ax2.plot(all_tier_pwrs, max_tau, "-^", color="#1f77b4", lw=2.0, ms=4, label="DblHyp - Hyb: Max |d| (TAU cut)")
     ax2.plot(all_tier_pwrs, rms_tau, "--v", color="#1f77b4", lw=1.6, ms=4, alpha=0.85, label="DblHyp - Hyb: RMS (TAU cut)")
     ax2.plot(all_tier_pwrs, rms_pure, ":d", color="dimgray", lw=1.6, ms=3.5, label="PureCN - Hyb: RMS (ALL nu)")
+    if y_per0 is not None:
+        g0_lbl = periodic_specs[0][0]
+        ax2.plot(all_tier_pwrs, rms_per0, "-p", color="#2ca02c", lw=2.0, ms=4.5, label=f"Periodic(g={g0_lbl:g}M) - DblHyp: RMS (ALL)")
 
     ax2.set_yscale("log")
     ax2.set_xlabel("Drive Power (dBm)", fontsize=12)
     ax2.set_ylabel(r"$|\Delta y_\tau|$ ($\times 10^6$)", fontsize=12)
     ax2.set_title("Solver Discrepancy Across Full Drive-Power Gamut", fontsize=13)
-    ax2.legend(fontsize=8.8, loc="upper left")
+    ax2.legend(fontsize=8.5, loc="upper left")
     ax2.grid(True, which="both", alpha=0.25)
 
     fig2.suptitle(
-        f"Drive-Power Discrepancy Profile (Domain-Split DblHyp) — {cfg['resonator']} {volt_tag} ({param_label})",
+        f"Drive-Power Discrepancy Profile — {cfg['resonator']} {volt_tag} ({param_label})",
         fontsize=14,
         fontweight="bold",
     )
@@ -349,7 +505,93 @@ def generate_tiered_plots(df_res, tiers, cfg, volt_tag, param_label, v_bias, E_m
     plt.savefig(profile_plot, dpi=300, bbox_inches="tight")
     plt.close(fig2)
 
-    return tiers_plot, profile_plot
+    # FIGURE 3: Periodic Oscillating-Sweep Diagnostic (Model-Free Bounds + High-nu S-Saturation)
+    periodic_plot = None
+    if periodic_specs:
+        fig3, (ax_b, ax_s) = plt.subplots(1, 2, figsize=(16, 6.2))
+        uniq_nu = np.sort(np.unique(nu))
+        tan_s0_emp = {}
+        for fnu in uniq_nu:
+            m_lo = np.isclose(nu, fnu) & (power <= -60.0)
+            if np.any(m_lo):
+                tan_s0_emp[fnu] = max(float(np.median(yS_hyp[m_lo])), 0.0)
+
+        hi_pwrs = np.unique(power[(power >= -15.5) & (power <= -10.5)])
+        p_hi = float(hi_pwrs[-1]) if len(hi_pwrs) > 0 else float(np.max(power))
+        m_hi = np.isclose(power, p_hi)
+        ord_hi = np.argsort(nu[m_hi])
+        nu_hi = nu[m_hi][ord_hi]
+        tot_exc = (y_exp[m_hi][ord_hi] - tan_bg) * 1e6
+        t0_arr = np.array([tan_s0_emp.get(fn, 0.0) * 1e6 for fn in nu_hi])
+        lo_b = np.maximum(tot_exc - t0_arr, 0.0)
+        hi_b = np.maximum(tot_exc, 0.0)
+
+        ax_b.fill_between(
+            nu_hi * 1e-3, lo_b, hi_b, color="#d9ead3", alpha=0.75,
+            label=r"Allowed $y_\tau$ band [$y_{\mathrm{exp}}-\tan_{\mathrm{bg}}-\tan_{S0}$, $y_{\mathrm{exp}}-\tan_{\mathrm{bg}}$]",
+        )
+        ax_b.plot(nu_hi * 1e-3, hi_b, "k-", lw=1.6, alpha=0.85, label=r"Upper bound ($y_S = 0$)")
+        ax_b.plot(nu_hi * 1e-3, lo_b, "k:", lw=1.1, alpha=0.7)
+        ax_b.plot(nu_hi * 1e-3, y_pure[m_hi][ord_hi] * 1e6, "--^", color="#7f7f7f", lw=1.5, ms=4, label="PureCN (single crossing)")
+        ax_b.plot(nu_hi * 1e-3, y_hyp[m_hi][ord_hi] * 1e6, "-o", color="#d62728", lw=2.2, ms=5, label="DblHyp (1 ramp)")
+
+        per_palette = ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#8c564b"]
+        per_markers = ["D", "s", "P", "v", "*"]
+        for idx, (g_mhz, _, col_t, _) in enumerate(periodic_specs):
+            c = per_palette[idx % len(per_palette)]
+            mk = per_markers[idx % len(per_markers)]
+            y_p = df_res[col_t].to_numpy()[m_hi][ord_hi] * 1e6
+            lbl = rf"Periodic ($\Gamma_{{\mathrm{{env}}}}={g_mhz:g}$ MHz)"
+            ax_b.plot(nu_hi * 1e-3, y_p, f"-{mk}", color=c, lw=2.0, ms=4.8, label=lbl)
+
+        ax_b.set_xscale("log")
+        ax_b.set_xlabel(r"Bias Frequency $\nu$ (kHz)", fontsize=12)
+        ax_b.set_ylabel(r"$\tau$-TLS Loss $y_\tau$ (ppm)", fontsize=12)
+        ax_b.set_title(f"{volt_tag} at P = {p_hi:.0f} dBm: Models vs. Model-Free Data Bounds", fontsize=13, fontweight="bold")
+        ax_b.grid(True, which="both", alpha=0.25)
+        ax_b.legend(fontsize=8.2, loc="upper left", framealpha=0.92)
+
+        cand_nus = uniq_nu[uniq_nu < 9.0e5]
+        f_ref = float(cand_nus[np.argmin(np.abs(cand_nus - 432876.0))]) if len(cand_nus) > 0 else float(uniq_nu[-1])
+        t0_ref = tan_s0_emp.get(f_ref, 0.0)
+        m_f = np.isclose(nu, f_ref) & (power >= -35.5) & (power <= -10.5)
+        if t0_ref > 1e-9 and np.any(m_f):
+            ord_p = np.argsort(power[m_f])
+            p_x = power[m_f][ord_p]
+            ax_s.plot(p_x, df_res["y_S_pure_cn"].to_numpy()[m_f][ord_p] / t0_ref, "--^", color="#7f7f7f", lw=1.5, ms=4.5, label="PureCN")
+            ax_s.plot(p_x, yS_hyp[m_f][ord_p] / t0_ref, "-o", color="#d62728", lw=2.2, ms=5, label="DblHyp (1 ramp)")
+            for idx, (g_mhz, _, _, col_s) in enumerate(periodic_specs):
+                c = per_palette[idx % len(per_palette)]
+                mk = per_markers[idx % len(per_markers)]
+                r_p = df_res[col_s].to_numpy()[m_f][ord_p] / t0_ref
+                lbl = rf"Periodic ($\Gamma_{{\mathrm{{env}}}}={g_mhz:g}$ MHz)"
+                ax_s.plot(p_x, r_p, f"-{mk}", color=c, lw=2.0, ms=4.8, label=lbl)
+
+            ax_s.axhline(1.0, color="k", ls=":", lw=1.0, alpha=0.6)
+            ax_s.axhline(0.0, color="k", ls="--", lw=0.9, alpha=0.5)
+            ax_s.set_xlabel("Drive Power $P$ (dBm)", fontsize=12)
+            ax_s.set_ylabel(r"Recovered $y_S / \tan_{S0,\mathrm{emp}}$", fontsize=12)
+            ax_s.set_title(
+                rf"{volt_tag} at $\nu = {f_ref*1e-3:.1f}$ kHz ($\tan_{{S0}} = {t0_ref*1e6:.2f}$ ppm)",
+                fontsize=13,
+                fontweight="bold",
+            )
+            ax_s.set_ylim(-0.05, 1.12)
+            ax_s.grid(True, alpha=0.25)
+            ax_s.legend(fontsize=8.5, loc="lower left", framealpha=0.92)
+
+        fig3.suptitle(
+            f"Periodic Oscillating-Sweep Check (Mode 4) — {cfg['resonator']} {volt_tag} ({param_label})",
+            fontsize=14,
+            fontweight="bold",
+            y=0.99,
+        )
+        plt.tight_layout()
+        periodic_plot = plots_dir / f"Solver_Benchmark_Periodic_{volt_tag}.png"
+        plt.savefig(periodic_plot, dpi=300, bbox_inches="tight")
+        plt.close(fig3)
+
+    return tiers_plot, profile_plot, periodic_plot
 
 
 # =====================================
@@ -363,10 +605,11 @@ def main():
     if args.pass_num is not None:
         gp_kwargs["pass_num"] = args.pass_num
     cfg = get_paths(**gp_kwargs)
+
     if cfg["is_joint"]:
         raise ValueError(
             "Pass a single dataset voltage via --volt 5V (or ACTIVE_VOLTAGE=5V); "
-            "use --params-from Joint_3V_5V to load joint fit parameters."
+            "use --params-from Joint_3V_5V (or Hybrid_3V_5V) to load multi-voltage fit parameters."
         )
 
     volt_tag = cfg["volt_tag"]
@@ -387,14 +630,18 @@ def main():
     E_vac = spatial["E_vac"]
     sweep_cut = float(cfg["tau"].get("sweep_cut_VHz", 1650.0))
 
-    comp_dir = cfg["comp_dir"]
+    comp_dir = Path(cfg["comp_dir"])
     plots_dir = comp_dir / "Plots"
     plots_dir.mkdir(parents=True, exist_ok=True)
     csv_out = comp_dir / f"Solver_Benchmark_{volt_tag}.csv"
 
-    print(f"=== BLOCH SOLVER BENCHMARK: {cfg['material']} / {cfg['resonator']} / {volt_tag} ({cfg['spatial_mode']}) ===", flush=True)
     print(
-        f"Params [{param_source}]: p_tau={p_tau_D:.3f} D, G1={g1_ghz*1e3:.4f} MHz, "
+        f"=== BLOCH SOLVER BENCHMARK: {cfg['material']} / {cfg['resonator']} / {volt_tag} "
+        f"({cfg['pass_tag']} | {cfg['spatial_mode']}) ===",
+        flush=True,
+    )
+    print(
+        f"Params [{param_source} | {cfg['pass_tag']}]: p_tau={p_tau_D:.3f} D, G1={g1_ghz*1e3:.4f} MHz, "
         f"tan0={tan0*1e6:.3f} ppm, tan_bg={tan_bg*1e6:.3f} ppm",
         flush=True,
     )
@@ -405,12 +652,18 @@ def main():
         df_res = pd.read_csv(csv_out)
         df_res.columns = df_res.columns.str.strip()
         has_clamp = "y_tau_dbl_hyp_clamp" in df_res.columns
-        print(f"Loaded cached benchmark results from: {csv_out} (N={len(df_res)} pts, has_clamp={has_clamp})", flush=True)
+        periodic_specs = detect_periodic_columns(df_res)
+        print(
+            f"Loaded cached benchmark results from: {csv_out} "
+            f"(N={len(df_res)} pts, has_clamp={has_clamp}, periodic_modes={len(periodic_specs)})",
+            flush=True,
+        )
     else:
         nn_val = float(cfg["solver"]["nn_cutoff"])
         sqrt_nn = float(np.sqrt(nn_val))
         n_quad = int(cfg["solver"]["n_quad"])
-        quad = build_quadrature(n_quad, n_graz=12)
+        n_graz = int(cfg["solver"].get("n_graz", 16))
+        quad = build_quadrature(n_quad, n_graz=n_graz, n_pos=16)
 
         df = pd.read_csv(cfg["clean_csv"])
         df.columns = df.columns.str.strip()
@@ -427,25 +680,40 @@ def main():
         y_exp = df["loss_tangent"].values.astype(np.float64)
         nu = df["bias_frequency"].values.astype(np.float64)
         power = df["drive_power"].values.astype(np.float64)
-        Eb = 2.0 * v_bias * nu * E_mean # type: ignore
+        Eb = 2.0 * v_bias * nu * E_mean
         E_ac = E_vac * np.sqrt(n_ph)
         n_pts = len(n_ph)
 
+        gamma_list = [] if args.skip_periodic else parse_gamma_list(args.gamma_env)
+
         print(
             f"Dataset: N={n_pts} pts | f0={f0_ghz:.6f} GHz | Spatial nodes={len(spatial['r_ac'])} | "
-            f"N_quad={n_quad} (+12 grazing) | Chunks={args.chunks}",
+            f"N_quad={n_quad} (+{n_graz} grazing, +16 pos) | Chunks={args.chunks} | Periodic gamma_env={gamma_list} MHz",
             flush=True,
         )
 
         runs = [
-            ("hybrid", 0, 1.0, "Hybrid (legacy)"),
-            ("pure_cn", 1, 1.0, "Pure-CN (geom + Sz)"),
-            ("dbl_hyp_1x", 2, 1.0, "Domain-Split DblHyp (1x)"),
+            ("hybrid", 0, 1.0, 0.0, "Hybrid (legacy)"),
+            ("pure_cn", 1, 1.0, 0.0, "Pure-CN (geom + Sz)"),
+            ("dbl_hyp_1x", 2, 1.0, 0.0, "Domain-Split DblHyp (1x)"),
         ]
         if not args.skip_clamp:
-            runs.append(("dbl_hyp_clamp", 3, 1.0, "Domain-Split DblHyp (clamp)"))
+            runs.append(("dbl_hyp_clamp", 3, 1.0, 0.0, "Domain-Split DblHyp (clamp)"))
+        for g_mhz in gamma_list:
+            gtag = format_gamma_key(g_mhz)
+            runs.append((f"periodic_{gtag}", 4, 1.0, g_mhz, f"Periodic CN (g_env={g_mhz:g} MHz)"))
 
-        def run_slice(m_id, sc, eb_s, eac_s):
+        def run_slice(m_id, sc, g_env_mhz, eb_s, eac_s, nu_s):
+            if m_id == 4:
+                return eval_unit_loss_curve_periodic(
+                    p_tau_D, g1_ghz, E0_rad_ns, eb_s, eac_s, nu_s,
+                    quad["x_u_base"], quad["w_u_base"], quad["x_g_base"], quad["w_g_base"],
+                    quad["f_n"], quad["f_w"], quad["y_w"], quad["y_n"],
+                    nn_val, RABI_COEFF, V_COEFF,
+                    spatial["r_ac"], spatial["r_dc"], spatial["w_r"],
+                    gamma_env_ghz=float(g_env_mhz) * 1e-3,
+                    step_scale=sc,
+                )
             return eval_unit_loss_curve_mode(
                 m_id, p_tau_D, g1_ghz, E0_rad_ns, eb_s, eac_s,
                 quad["x_u_base"], quad["w_u_base"], quad["x_g_base"], quad["w_g_base"],
@@ -455,11 +723,15 @@ def main():
                 step_scale=sc,
             )
 
-        print("\n--- JIT WARM-UP (1 point per mode) ---", flush=True)
-        for _, m_id, sc, label in runs:
+        print("\n--- JIT WARM-UP (1 point per unique kernel) ---", flush=True)
+        warmed_modes = set()
+        for _, m_id, sc, g_env_mhz, label in runs:
+            if m_id in warmed_modes:
+                continue
             t_w0 = time.perf_counter()
-            _ = run_slice(m_id, sc, Eb[:1], E_ac[:1])
-            print(f"  [JIT OK] {label:<28s}: {time.perf_counter() - t_w0:.2f} s", flush=True)
+            _ = run_slice(m_id, sc, g_env_mhz, Eb[:1], E_ac[:1], nu[:1])
+            warmed_modes.add(m_id)
+            print(f"  [JIT OK] {label:<32s}: {time.perf_counter() - t_w0:.2f} s", flush=True)
 
         n_chunks = max(1, min(args.chunks, n_pts))
         chunk_edges = np.linspace(0, n_pts, n_chunks + 1, dtype=int)
@@ -467,7 +739,7 @@ def main():
         unit_curves, times = {}, {}
 
         print("\n--- RUNNING FULL-DATASET BENCHMARK ---", flush=True)
-        for key, m_id, sc, label in runs:
+        for key, m_id, sc, g_env_mhz, label in runs:
             print(f"\n[START] {label} ({n_pts} pts in {n_chunks} chunks)...", flush=True)
             out_arr = np.empty(n_pts, dtype=np.float64)
             t0 = time.perf_counter()
@@ -476,7 +748,7 @@ def main():
                 a, b = int(chunk_edges[c_idx]), int(chunk_edges[c_idx + 1])
                 if a == b:
                     continue
-                out_arr[a:b] = run_slice(m_id, sc, Eb[a:b], E_ac[a:b])
+                out_arr[a:b] = run_slice(m_id, sc, g_env_mhz, Eb[a:b], E_ac[a:b], nu[a:b])
                 elapsed = time.perf_counter() - t0
                 eta = elapsed * (n_pts - b) / max(b, 1)
                 print(
@@ -492,13 +764,20 @@ def main():
 
         print("\n--- PER-MODE RUNTIME SUMMARY (post-JIT) ---", flush=True)
         base_t = max(times["hybrid"], 1e-9)
-        for key, _, _, label in runs:
-            print(f"  {label:<28s}: {times[key]:8.2f} s  ({times[key] / base_t:6.2f}x vs Hybrid)", flush=True)
+        for key, _, _, _, label in runs:
+            print(f"  {label:<32s}: {times[key]:8.2f} s  ({times[key] / base_t:6.2f}x vs Hybrid)", flush=True)
         if "dbl_hyp_clamp" in times:
             print(
-                f"  Clamp overhead (clamp/1x)   : {times['dbl_hyp_clamp'] / max(times['dbl_hyp_1x'], 1e-9):.2f}x",
+                f"  Clamp overhead (clamp/1x)       : {times['dbl_hyp_clamp'] / max(times['dbl_hyp_1x'], 1e-9):.2f}x",
                 flush=True,
             )
+        for g_mhz in gamma_list:
+            pk = f"periodic_{format_gamma_key(g_mhz)}"
+            if pk in times:
+                print(
+                    f"  Periodic overhead ({pk}/1x) : {times[pk] / max(times['dbl_hyp_1x'], 1e-9):.2f}x",
+                    flush=True,
+                )
 
         y_hyb = tan0 * unit_curves["hybrid"]
         y_pure = tan0 * unit_curves["pure_cn"]
@@ -523,8 +802,16 @@ def main():
             out_cols["y_tau_dbl_hyp_clamp"] = y_clamp
             out_cols["y_S_dbl_hyp_clamp"] = y_exp - tan_bg - y_clamp
 
+        for g_mhz in gamma_list:
+            gtag = format_gamma_key(g_mhz)
+            pk = f"periodic_{gtag}"
+            y_per = tan0 * unit_curves[pk]
+            out_cols[f"y_tau_{pk}"] = y_per
+            out_cols[f"y_S_{pk}"] = y_exp - tan_bg - y_per
+
         df_res = pd.DataFrame(out_cols)
         df_res.to_csv(csv_out, index=False)
+        periodic_specs = detect_periodic_columns(df_res)
         print(f"\nSaved benchmark CSV : {csv_out}", flush=True)
 
     uniq_powers = np.sort(df_res["power"].unique())
@@ -535,13 +822,16 @@ def main():
         p_list = ", ".join(f"{p:.0f}" for p in t["snapped_powers"])
         print(f"  {t['name']:<19s}: [{p_list}] dBm", flush=True)
 
-    print_power_tables(df_res, tiers, v_bias, sweep_cut, has_clamp)
+    print_power_tables(df_res, tiers, v_bias, sweep_cut, has_clamp, periodic_specs)
+    print_periodic_diagnostics(df_res, tan_bg, periodic_specs)
 
-    tiers_plot, profile_plot = generate_tiered_plots(
-        df_res, tiers, cfg, volt_tag, param_label, v_bias, E_mean, sweep_cut, plots_dir
+    tiers_plot, profile_plot, periodic_plot = generate_tiered_plots(
+        df_res, tiers, cfg, volt_tag, param_label, v_bias, E_mean, sweep_cut, tan_bg, periodic_specs, plots_dir
     )
     print(f"\nSaved 3-tier curves plot : {tiers_plot}", flush=True)
     print(f"Saved power profile plot : {profile_plot}", flush=True)
+    if periodic_plot is not None:
+        print(f"Saved periodic diag plot : {periodic_plot}", flush=True)
 
 
 if __name__ == "__main__":
