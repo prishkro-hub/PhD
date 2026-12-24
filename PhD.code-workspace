@@ -118,7 +118,7 @@
         {
             "label": "Tail Loss Log (Select Route)",
             "type": "shell",
-            "command": "bash -l -c 'shopt -s nullglob; pat=\"Loss/Logs/${input:lossMaterial}/${input:lossResonator}/${input:lossVoltage}/${input:lossBranch}/${input:lossLogFile}\"; files=(Loss/Logs/${input:lossMaterial}/${input:lossResonator}/${input:lossVoltage}/${input:lossBranch}/${input:lossLogFile}); ((${#files[@]})) || { echo \"No matching logs for: $pat\"; exit 1; }; echo \"Tailing: ${files[*]}\"; exec tail -F -n 10 \"${files[@]}\"'",
+            "command": "bash -l -c 'shopt -s nullglob; pat=\"Loss/Logs/${input:lossMaterial}/${input:lossResonator}/${input:lossVoltage}/${input:lossPass}/${input:lossBranch}/${input:lossLogFile}\"; files=(Loss/Logs/${input:lossMaterial}/${input:lossResonator}/${input:lossVoltage}/${input:lossBranch}/${input:lossLogFile}); ((${#files[@]})) || { echo \"No matching logs for: $pat\"; exit 1; }; echo \"Tailing: ${files[*]}\"; exec tail -F -n 10 \"${files[@]}\"'",
             "presentation": {
                 "reveal": "always",
                 "panel": "new",
@@ -206,6 +206,16 @@
                 {"label": "3V, 5V & Joint 3V+5V (Simultaneous)", "value": "{3V,5V,Joint/3V_5V}"},
                 {"label": "All Single & Joint (*)", "value": "{*,Joint/*}"},
                 {"label": "Comparisons (No Compute/Fit)", "value": "Comparisons"}
+            ]
+        },
+        {
+            "id": "lossPass",
+            "type": "pickString",
+            "description": "Select process iteration number:",
+            "default": "Pass_1",
+            "options": [
+                {"label": "First Pass (tan0,tau_fit -> compute -> S0 -> S_fit/compute)", "value": "Pass_1"},
+                {"label": "Second Pass (tau_fit/compute -> S0 -> S_fit/compute", "value": "Pass_2"}
             ]
         },
         {

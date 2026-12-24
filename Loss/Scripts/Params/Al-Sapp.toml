@@ -140,6 +140,32 @@ p_s_D = 408.4436
 log10_GS_MHz = 2.8088
 A_val = 0.9630
 
+# ==================== 6427_MHz | Hybrid_3V_5V ====================
+# --- Pass 1 ---
+[6427_MHz.Hybrid_3V_5V.Pass_1.tau]
+p_tau_D = 17.1335
+log10_G1_MHz = -1.6814
+log10_tan0 = -5.1557
+log10_tan_bg = -5.1545
+
+[6427_MHz.Hybrid_3V_5V.Pass_1.tan_s0]
+log10_A_param_3V = -8.3251
+B_param_3V = 1.2641
+C_param_3V = 5.6870
+log10_D_param_3V = 6.2741
+log10_A_param_5V = -7.4679
+B_param_5V = 1.0181
+C_param_5V = 5.8084
+log10_D_param_5V = 6.5705
+
+[6427_MHz.Hybrid_3V_5V.Pass_1.s_tls]
+p_s_D_3V = 444.5033
+log10_GS_MHz_3V = 1.7108
+A_val_3V = 0.9555
+p_s_D_5V = 346.1860
+log10_GS_MHz_5V = 2.8344
+A_val_5V = 0.9696
+
 # =============================================
 # 6789_MHz
 # =============================================
@@ -278,3 +304,29 @@ log10_D_param_5V = 6.6573
 p_s_D = 252.4153
 log10_GS_MHz = 3.0449
 A_val = 0.9780
+
+# ==================== 6789_MHz | Hybrid_3V_5V ====================
+# --- Pass 1 ---
+[6789_MHz.Hybrid_3V_5V.Pass_1.tau]
+p_tau_D = 21.5626
+log10_G1_MHz = -0.6198
+log10_tan0 = -5.0622
+log10_tan_bg = -5.5229
+
+[6789_MHz.Hybrid_3V_5V.Pass_1.tan_s0]
+log10_A_param_3V = -7.9510
+B_param_3V = 1.1574
+C_param_3V = 5.8223
+log10_D_param_3V = 6.5020
+log10_A_param_5V = -7.5068
+B_param_5V = 1.0360
+C_param_5V = 6.1078
+log10_D_param_5V = 6.5022
+
+[6789_MHz.Hybrid_3V_5V.Pass_1.s_tls]
+p_s_D_3V = 339.0840
+log10_GS_MHz_3V = 3.0176
+A_val_3V = 0.9872
+p_s_D_5V = 250.3049
+log10_GS_MHz_5V = 3.0667
+A_val_5V = 0.9781
