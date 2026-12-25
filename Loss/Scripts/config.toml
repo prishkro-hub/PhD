@@ -16,7 +16,12 @@ n_grid = 45
 n_spatial = 12
 n_quad = 40
 n_graz = 16
+n_pos = 16
 nn_cutoff = 100
+# Periodic oscillating-sweep mode for tau_compute.py (Mode 4)
+tau_periodic = true
+tau_gamma_env_MHz = 0.30
+tau_env_outer_only = true
 
 # =============================================
 # 3. TAU-TLS STAGE (Per-Voltage nu_cut_hz)
