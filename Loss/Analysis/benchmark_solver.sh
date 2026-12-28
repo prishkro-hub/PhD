@@ -27,13 +27,17 @@ export MKL_DYNAMIC=FALSE
 export OMP_NUM_THREADS=1
 export OPENBLAS_CORETYPE=Haswell
 
-# 5. Define Specific Output Log
-LOG_FILE="${LOGS}/Bloch_Benchmark.log"
+# 5. Define Specific Output Log (separate log file when OUTER_ONLY=1)
+LOG_SUFFIX=""
+if [ "${OUTER_ONLY:-0}" = "1" ]; then
+    LOG_SUFFIX="_outer"
+fi
+LOG_FILE="${LOGS}/Bloch_Benchmark${LOG_SUFFIX}.log"
 
-echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${ROUTE_TAG} | ${PASS_TAG} | PARAMS_FROM=${PARAMS_FROM:-self} | THREADS=$NUMBA_NUM_THREADS) ---" > "$LOG_FILE"
+echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${ROUTE_TAG} | ${PASS_TAG} | PARAMS_FROM=${PARAMS_FROM:-self} | OUTER_ONLY=${OUTER_ONLY:-0} | THREADS=$NUMBA_NUM_THREADS) ---" > "$LOG_FILE"
 echo "Target Logs: ${LOGS} | Target Outputs: ${OUTPUTS}" >> "$LOG_FILE"
 
-# 6. Execute (forwards optional PARAMS_FROM and GAMMA_ENV_MHZ env vars + any CLI flags)
+# 6. Execute (forwards PARAMS_FROM, GAMMA_ENV_MHZ, OUTER_ONLY=1 + any CLI flags)
 #    Tip for qsub -v: use '+' to pass multiple gamma_env values safely, e.g. GAMMA_ENV_MHZ=0.0+0.15+0.30
 EXTRA_ARGS=()
 if [ -n "${PARAMS_FROM:-}" ]; then
@@ -41,6 +45,9 @@ if [ -n "${PARAMS_FROM:-}" ]; then
 fi
 if [ -n "${GAMMA_ENV_MHZ:-}" ]; then
     EXTRA_ARGS+=(--gamma-env "${GAMMA_ENV_MHZ}")
+fi
+if [ "${OUTER_ONLY:-0}" = "1" ]; then
+    EXTRA_ARGS+=(--outer-only)
 fi
 
 python -u Loss/Analysis/benchmark_solver.py "${EXTRA_ARGS[@]}" "$@" >> "$LOG_FILE" 2>&1

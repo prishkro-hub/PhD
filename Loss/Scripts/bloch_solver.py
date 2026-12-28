@@ -495,7 +495,8 @@ def eval_sep_pair_cn(u, Om_y, k1_ghz, v_eff, E0, NN_val, step_scale, clamp_valle
 
 @njit(fastmath=True)
 def eval_sep_pair_periodic_cn(
-    u, Om_y, k1_ghz, v_eff, E0, T_half_ns, gamma_env_ghz, NN_val, step_scale, f_n, f_w
+    u, Om_y, k1_ghz, v_eff, E0, T_half_ns, gamma_env_ghz, NN_val, step_scale, f_n, f_w,
+    env_outer_only=False,
 ):
     """
     Exact affine-CN periodic steady-state evaluator for a periodic triangle-wave bias sweep
@@ -555,9 +556,10 @@ def eval_sep_pair_periodic_cn(
             Om_l, k1_l, v_eff, v_l, E0, Delta_0, False, step_scale,
         )
 
-        # Valley relaxation across [-De_low, +De_low] (STM) + full valley transit (gamma_env)
+        # Valley relaxation across [-De_low, +De_low] (STM) + optional valley reset (0 when env_outer_only)
+        gamma_val_ghz = 0.0 if env_outer_only else gamma_env_ghz
         F_low = antideriv_E(De_low, Delta_0)
-        R_val = pref_k1 * F_low + gamma_env_ghz * (2.0 * De_res * inv_v)
+        R_val = pref_k1 * F_low + gamma_val_ghz * (2.0 * De_res * inv_v)
         ev = np.exp(-min(R_val, 50.0))
 
         # Single-ramp composite map (Crossing 1 -> Valley -> Crossing 2)
@@ -616,7 +618,7 @@ def eval_sep_pair_periodic_cn(
                 De_min_l = De_res - d_left
                 De_max_r = De_res + d_right
 
-                R_in = gamma_env_ghz * (2.0 * d_left * inv_v)
+                R_in = gamma_val_ghz * (2.0 * d_left * inv_v)
                 if De_min_l < De_low:
                     R_in += pref_k1 * max(F_low - antideriv_E(De_min_l, Delta_0), 0.0)
                 R_out = gamma_env_ghz * (2.0 * d_right * inv_v)
@@ -649,7 +651,7 @@ def eval_sep_pair_periodic_cn(
             De_min_l = De_res - d_left
             De_max_r = De_res + d_right
 
-            R_in = gamma_env_ghz * (2.0 * d_left * inv_v)
+            R_in = gamma_val_ghz * (2.0 * d_left * inv_v)
             if De_min_l < De_low:
                 R_in += pref_k1 * max(F_low - antideriv_E(De_min_l, Delta_0), 0.0)
             R_out = gamma_env_ghz * (2.0 * d_right * inv_v)
@@ -1104,7 +1106,7 @@ def eval_unit_loss_curve_periodic(
     x_u_base, w_u_base, x_g_base, w_g_base, f_n, f_w,
     y_w, y_n, nn_val, rabi_c, v_c,
     r_ac_nodes, r_dc_nodes, w_r_nodes,
-    gamma_env_ghz=0.0, step_scale=1.0,
+    gamma_env_ghz=0.0, step_scale=1.0, env_outer_only=False,
 ):
     """
     Mode 4: Exact Affine-CN Periodic Oscillating-Sweep Steady State.
@@ -1168,6 +1170,7 @@ def eval_unit_loss_curve_periodic(
                     val = eval_sep_pair_periodic_cn(
                         u, Om_y, k1_ghz, v_eff, E0_rad_ns,
                         T_half_ns, gamma_env_ghz, nn_val, step_scale, f_n, f_w,
+                        env_outer_only,
                     )
                     int_u += (val / np.sin(u)) * (half_u * w_u_base[ui])
 
@@ -1198,7 +1201,7 @@ def eval_unit_loss_curve_periodic(
 
 def compute_unit_loss_curve_periodic(
     p_val, k1_ghz, E0_rad_ns, Eb_arr, E_ac, nu_arr, quad, spatial,
-    nn_val=100.0, gamma_env_ghz=0.0, step_scale=1.0,
+    nn_val=100.0, gamma_env_ghz=0.0, step_scale=1.0, env_outer_only=False,
 ):
     """High-level entry point for Mode 4 (Exact Affine-CN Periodic Oscillating-Sweep)."""
     return eval_unit_loss_curve_periodic(
@@ -1224,13 +1227,14 @@ def compute_unit_loss_curve_periodic(
         spatial["w_r"],
         float(gamma_env_ghz),
         float(step_scale),
+        bool(env_outer_only),
     )
 
 
 def compute_unit_loss_curve(
     p_val, k1_ghz, E0_rad_ns, Eb_arr, E_ac, quad, spatial,
     nn_val=20.0, step_scale=1.0, clamp_valley=False,
-    periodic=False, nu_arr=None, gamma_env_ghz=0.0,
+    periodic=False, nu_arr=None, gamma_env_ghz=0.0, env_outer_only=False,
 ):
     """
     Production entry point for all grid and compute scripts.
@@ -1243,6 +1247,7 @@ def compute_unit_loss_curve(
         return compute_unit_loss_curve_periodic(
             p_val, k1_ghz, E0_rad_ns, Eb_arr, E_ac, nu_arr, quad, spatial,
             nn_val=nn_val, gamma_env_ghz=gamma_env_ghz, step_scale=step_scale,
+            env_outer_only=env_outer_only,
         )
 
     mode = 3 if clamp_valley else 2
