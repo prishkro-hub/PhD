@@ -1,7 +1,7 @@
 ---
 type: derivation
 status: draft
-project: "26-11 Yaniv Rosen"
+project: "26-11_Yaniv_Rosen"
 tex_source: "Manuscripts/Derivations/{{title}}/main.tex"
 pdf_output: "Manuscripts/Derivations/{{title}}/main.pdf"
 tags:
@@ -11,9 +11,9 @@ tags:
 # {{title}}
 
 ## Files & Links
-- **Compiled PDF:** [Open PDF](file:///C:/Users/royp1/Research/PhD/Manuscripts/Derivations/{{title}}/main.pdf)
-- **LaTeX Source:** [Open Folder](file:///C:/Users/royp1/Research/PhD/Manuscripts/Derivations/{{title}})
-- **Related Project:** [[26-11 Yaniv Rosen/_Project_Overview|26-11 Yaniv Rosen]]
+- **Compiled PDF:** [Open PDF](file:///C:/Users/royp1/PhD/Manuscripts/Derivations/{{title}}/main.pdf)
+- **LaTeX Source:** [Open Folder](file:///C:/Users/royp1/PhD/Manuscripts/Derivations/{{title}})
+- **Related Project:** [[01_Projects/26-11_Yaniv_Rosen/_Project_Overview|26-11_Yaniv_Rosen]]
 - **Related Literature:** 
 
 ---
@@ -36,5 +36,5 @@ tags:
 ---
 
 ## Follow-Up Tasks
-- [ ] Verify final expression numerically against simulation `#step/validate`
-- [ ] Copy finalized equation block into `Manuscripts/Paper_1/` if needed `#step/log`
+- [ ] Verify final expression numerically against simulation #step/validate
+- [ ] Copy finalized equation block into `Manuscripts/Papers/` if needed #step/log

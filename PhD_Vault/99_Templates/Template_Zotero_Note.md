@@ -18,8 +18,11 @@ tags:
 - **Journal / Year:** {{publicationTitle}} ({{date | format("YYYY")}})
 - **DOI / URL:** {{DOI}} | {{url}}
 - **Zotero Item:** [Open in Zotero]({{desktopURI}})
-- **PDF Link:** {% for attachment in attachments | filterby("path", "endswith", ".pdf") %}[Open PDF](file:///{{attachment.path | replace("\\", "/") | replace(" ", "%20")}}){% endfor %}
-- **Related Project Notes:** [[26-11_Yaniv_Rosen/_Project_Overview|26-11_Yaniv_Rosen]]
+- **PDF (Zotero Reader):** {% for attachment in attachments | filterby("path", "endswith", ".pdf") %}[Annotate in Zotero](zotero://open-pdf/library/items/{{attachment.itemKey}}) | [Local File](file:///{{attachment.path | replace("\\", "/") | replace(" ", "%20")}}){% endfor %}
+- **Related Project:** [[01_Projects/26-11_Yaniv_Rosen/_Project_Overview|26-11_Yaniv_Rosen]]
+
+{% persist "notes" %}
+- **Related Derivations:** 
 
 ---
 
@@ -28,22 +31,22 @@ tags:
 2. **Method / Model Used:** 
 3. **Main Result & Relevance to My PhD:** 
 
----
-
 ## Physical System & Experimental Parameters
 - **Material / Substrate / Resonator Type:** 
 - **Frequency Range:** 
 - **Temperature / Power / Bias Regime:** 
-- **Key Extracted Parameters:** (e.g., $Q_i$, $\tan\delta_0$, $p_\tau$, $p_S$, $\Gamma_\tau$, $\Gamma_S$)
+- **Key Extracted Parameters:** *(e.g., $Q_i$, $\tan\delta_0$, $p_\tau$, $p_S$, $\Gamma_\tau$, $\Gamma_S$)*
 
----
-
-## Key Equations, Models & Derivations
-- **Equation / Model:** 
+## Key Equations & Models
+- **Equation / Model:**
   $$
-  % Add key analytical expression or fit function here
+  % Key analytical expression or fit function
   $$
 - **Assumptions & Regime of Validity:** 
+
+## Follow-Up Actions
+- [ ] Compare reported parameters against our fit results #lit/followup
+{% endpersist %}
 
 ---
 
@@ -93,10 +96,5 @@ tags:
 
 {% endfor %}
 {% endif %}
-
 {% endif %}
 {% endpersist %}
----
-
-## Follow-Up Actions
-- [ ] Compare reported parameters against our `Al-Sapp` / `a-Si` fit results `#lit/followup`
