@@ -1,0 +1,652 @@
+% $ biblatex auxiliary file $
+% $ biblatex bbl format version 3.3 $
+% Do not modify the above lines!
+%
+% This is an auxiliary file used by the 'biblatex' package.
+% This file may safely be deleted. It will be recreated by
+% biber as required.
+%
+\begingroup
+\makeatletter
+\@ifundefined{ver@biblatex.sty}
+  {\@latex@error
+     {Missing 'biblatex' package}
+     {The bibliography requires the 'biblatex' package.}
+      \aftergroup\endinput}
+  {}
+\endgroup
+
+
+\refsection{0}
+  \datalist[entry]{none/global//global/global/global}
+    \entry{burin2024}{online}{}{}
+      \name{author}{5}{}{%
+        {{hash=ca53e17fa6b04e9e4f41913fc043e10a}{%
+           family={Burin},
+           familyi={B\bibinitperiod},
+           given={Alexander\bibnamedelima L.},
+           giveni={A\bibinitperiod\bibinitdelim L\bibinitperiod}}}%
+        {{hash=4af611cd7b746c05d4e5a7202e98b147}{%
+           family={Schechter},
+           familyi={S\bibinitperiod},
+           given={Moshe},
+           giveni={M\bibinitperiod}}}%
+        {{hash=4063cb3f2eeb015ab0f583d3a6538022}{%
+           family={Tennant},
+           familyi={T\bibinitperiod},
+           given={Daniel},
+           giveni={D\bibinitperiod}}}%
+        {{hash=848aa8d79ec7994b5dd73a7bdd184755}{%
+           family={Ray},
+           familyi={R\bibinitperiod},
+           given={Keith\bibnamedelima G.},
+           giveni={K\bibinitperiod\bibinitdelim G\bibinitperiod}}}%
+        {{hash=3c500e44ee56a9a1d51af4b07031b042}{%
+           family={Rosen},
+           familyi={R\bibinitperiod},
+           given={Yaniv\bibnamedelima J.},
+           giveni={Y\bibinitperiod\bibinitdelim J\bibinitperiod}}}%
+      }
+      \strng{namehash}{bd784e538a78c64876d8b5ceea2c3264}
+      \strng{fullhash}{7f38c23b3896896f1fdb888f07cdf656}
+      \strng{fullhashraw}{7f38c23b3896896f1fdb888f07cdf656}
+      \strng{bibnamehash}{bd784e538a78c64876d8b5ceea2c3264}
+      \strng{authorbibnamehash}{bd784e538a78c64876d8b5ceea2c3264}
+      \strng{authornamehash}{bd784e538a78c64876d8b5ceea2c3264}
+      \strng{authorfullhash}{7f38c23b3896896f1fdb888f07cdf656}
+      \strng{authorfullhashraw}{7f38c23b3896896f1fdb888f07cdf656}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{abstract}{Quantum two-level systems (TLSs) limit the performance of superconducting qubits and superconducting and optomechanical resonators breaking down the coherence and absorbing the energy of oscillations. TLS absorption can be suppressed or even switched to the gain regime by inverting TLS populations. Here we theoretically explore the regime where the full inversion of TLS populations is attained at energies below a pump field quantization energy by simultaneously applying the pump field and the time varying bias. This regime is attained changing the bias sufficiently slowly to fully invert TLS populations when their energies cross resonance with the pump field and sufficiently fast to avoid TLS relaxation between two resonance crossing events. This population inversion is accompanied by a significant red shift of cavity resonance due to quantum level repulsion. The red-shift in frequency serves as a signature of the population inversion, as its re-entrant behavior as function of bias sweep rate and of the magnitude of the pump field allows the determination of the TLSs dipole moment and relaxation time. The predicted behavior is qualitatively consistent with the recent experimental observations in Al superconducting resonators.}
+      \field{day}{7}
+      \field{eprintclass}{cond-mat.dis-nn}
+      \field{eprinttype}{arXiv}
+      \field{langid}{english}
+      \field{month}{2}
+      \field{pubstate}{prepublished}
+      \field{title}{Red Shift of the Superconductivity Cavity Resonance in {{Josephson}} Junction Qubits as a Direct Signature of {{TLS}} Population Inversion}
+      \field{urlday}{5}
+      \field{urlmonth}{12}
+      \field{urlyear}{2026}
+      \field{year}{2024}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \verb{doi}
+      \verb 10.48550/arXiv.2401.15624
+      \endverb
+      \verb{eprint}
+      \verb 2401.15624
+      \endverb
+      \verb{file}
+      \verb C:\Users\royp1\Zotero\storage\YBAZYIEA\Burin et al. - 2024 - Red shift of the superconductivity cavity resonance in Josephson junction qubits as a direct signatu.pdf
+      \endverb
+      \verb{urlraw}
+      \verb http://arxiv.org/abs/2401.15624
+      \endverb
+      \verb{url}
+      \verb http://arxiv.org/abs/2401.15624
+      \endverb
+      \keyw{Condensed Matter - Disordered Systems and Neural Networks}
+    \endentry
+    \entry{burin2013}{article}{}{}
+      \name{author}{3}{}{%
+        {{hash=ca53e17fa6b04e9e4f41913fc043e10a}{%
+           family={Burin},
+           familyi={B\bibinitperiod},
+           given={Alexander\bibnamedelima L.},
+           giveni={A\bibinitperiod\bibinitdelim L\bibinitperiod}}}%
+        {{hash=25c53b7d2193d0fce4de35c653dac6c4}{%
+           family={Khalil},
+           familyi={K\bibinitperiod},
+           given={Moe\bibnamedelima S.},
+           giveni={M\bibinitperiod\bibinitdelim S\bibinitperiod}}}%
+        {{hash=f7c9988b3b08b6910f091b14136730c8}{%
+           family={Osborn},
+           familyi={O\bibinitperiod},
+           given={Kevin\bibnamedelima D.},
+           giveni={K\bibinitperiod\bibinitdelim D\bibinitperiod}}}%
+      }
+      \strng{namehash}{9a66f8f56bca19a88cef6a94f5016e88}
+      \strng{fullhash}{9a66f8f56bca19a88cef6a94f5016e88}
+      \strng{fullhashraw}{9a66f8f56bca19a88cef6a94f5016e88}
+      \strng{bibnamehash}{9a66f8f56bca19a88cef6a94f5016e88}
+      \strng{authorbibnamehash}{9a66f8f56bca19a88cef6a94f5016e88}
+      \strng{authornamehash}{9a66f8f56bca19a88cef6a94f5016e88}
+      \strng{authorfullhash}{9a66f8f56bca19a88cef6a94f5016e88}
+      \strng{authorfullhashraw}{9a66f8f56bca19a88cef6a94f5016e88}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{day}{8}
+      \field{issn}{0031-9007, 1079-7114}
+      \field{journaltitle}{Physical Review Letters}
+      \field{langid}{english}
+      \field{month}{4}
+      \field{number}{15}
+      \field{shortjournal}{Phys. Rev. Lett.}
+      \field{title}{Universal {{Dielectric Loss}} in {{Glass}} from {{Simultaneous Bias}} and {{Microwave Fields}}}
+      \field{urlday}{2}
+      \field{urlmonth}{12}
+      \field{urlyear}{2026}
+      \field{volume}{110}
+      \field{year}{2013}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \field{pages}{157002}
+      \range{pages}{1}
+      \verb{doi}
+      \verb 10.1103/PhysRevLett.110.157002
+      \endverb
+      \verb{file}
+      \verb C:\Users\royp1\Zotero\storage\XFMSTF7H\Burin et al. - 2013 - Universal Dielectric Loss in Glass from Simultaneous Bias and Microwave Fields.pdf
+      \endverb
+      \verb{urlraw}
+      \verb https://link.aps.org/doi/10.1103/PhysRevLett.110.157002
+      \endverb
+      \verb{url}
+      \verb https://link.aps.org/doi/10.1103/PhysRevLett.110.157002
+      \endverb
+    \endentry
+    \entry{khalil2014}{article}{}{}
+      \name{author}{6}{}{%
+        {{hash=a66bd838373a9c4ccd6ad710a00b0387}{%
+           family={Khalil},
+           familyi={K\bibinitperiod},
+           given={M.\bibnamedelimi S.},
+           giveni={M\bibinitperiod\bibinitdelim S\bibinitperiod}}}%
+        {{hash=fc7d603a8188ce8f35cfac577554053d}{%
+           family={Gladchenko},
+           familyi={G\bibinitperiod},
+           given={S.},
+           giveni={S\bibinitperiod}}}%
+        {{hash=dc163e7f34d3abb1f4c61777c4ee49fb}{%
+           family={Stoutimore},
+           familyi={S\bibinitperiod},
+           given={M.\bibnamedelimi J.\bibnamedelimi A.},
+           giveni={M\bibinitperiod\bibinitdelim J\bibinitperiod\bibinitdelim A\bibinitperiod}}}%
+        {{hash=685c4d0dc08848c21f0cebb1f19d926a}{%
+           family={Wellstood},
+           familyi={W\bibinitperiod},
+           given={F.\bibnamedelimi C.},
+           giveni={F\bibinitperiod\bibinitdelim C\bibinitperiod}}}%
+        {{hash=6a7f109bbe22adb1a08a1d72eb0021b4}{%
+           family={Burin},
+           familyi={B\bibinitperiod},
+           given={A.\bibnamedelimi L.},
+           giveni={A\bibinitperiod\bibinitdelim L\bibinitperiod}}}%
+        {{hash=f84674c9f7731b4fce6a327f07d1de07}{%
+           family={Osborn},
+           familyi={O\bibinitperiod},
+           given={K.\bibnamedelimi D.},
+           giveni={K\bibinitperiod\bibinitdelim D\bibinitperiod}}}%
+      }
+      \strng{namehash}{ff873125a0d2e141a2e8da1b5bb460f4}
+      \strng{fullhash}{4b13a9ed04fd5baeb1ba7d72b06e38db}
+      \strng{fullhashraw}{4b13a9ed04fd5baeb1ba7d72b06e38db}
+      \strng{bibnamehash}{ff873125a0d2e141a2e8da1b5bb460f4}
+      \strng{authorbibnamehash}{ff873125a0d2e141a2e8da1b5bb460f4}
+      \strng{authornamehash}{ff873125a0d2e141a2e8da1b5bb460f4}
+      \strng{authorfullhash}{4b13a9ed04fd5baeb1ba7d72b06e38db}
+      \strng{authorfullhashraw}{4b13a9ed04fd5baeb1ba7d72b06e38db}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{day}{29}
+      \field{issn}{1098-0121, 1550-235X}
+      \field{journaltitle}{Physical Review B}
+      \field{langid}{english}
+      \field{month}{9}
+      \field{number}{10}
+      \field{shortjournal}{Phys. Rev. B}
+      \field{title}{Landau-{{Zener}} Population Control and Dipole Measurement of a Two-Level-System Bath}
+      \field{urlday}{2}
+      \field{urlmonth}{12}
+      \field{urlyear}{2026}
+      \field{volume}{90}
+      \field{year}{2014}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \field{pages}{100201}
+      \range{pages}{1}
+      \verb{doi}
+      \verb 10.1103/PhysRevB.90.100201
+      \endverb
+      \verb{file}
+      \verb C:\Users\royp1\Zotero\storage\D5JLXIZG\Khalil et al. - 2014 - Landau-Zener population control and dipole measurement of a two-level-system bath.pdf
+      \endverb
+      \verb{urlraw}
+      \verb https://link.aps.org/doi/10.1103/PhysRevB.90.100201
+      \endverb
+      \verb{url}
+      \verb https://link.aps.org/doi/10.1103/PhysRevB.90.100201
+      \endverb
+    \endentry
+    \entry{yu2022}{article}{}{}
+      \name{author}{8}{}{%
+        {{hash=075cebfacfa0b72baaaf514cc15c727b}{%
+           family={Yu},
+           familyi={Y\bibinitperiod},
+           given={Liuqi},
+           giveni={L\bibinitperiod}}}%
+        {{hash=fe17e1d56ab566349580393e198278c6}{%
+           family={Matityahu},
+           familyi={M\bibinitperiod},
+           given={Shlomi},
+           giveni={S\bibinitperiod}}}%
+        {{hash=3c500e44ee56a9a1d51af4b07031b042}{%
+           family={Rosen},
+           familyi={R\bibinitperiod},
+           given={Yaniv\bibnamedelima J.},
+           giveni={Y\bibinitperiod\bibinitdelim J\bibinitperiod}}}%
+        {{hash=7646d21c9d2b602820be2182d570ea11}{%
+           family={Hung},
+           familyi={H\bibinitperiod},
+           given={Chih-Chiao},
+           giveni={C\bibinithyphendelim C\bibinitperiod}}}%
+        {{hash=18daeb4950aa0feb814b64450944843f}{%
+           family={Maksymov},
+           familyi={M\bibinitperiod},
+           given={Andrii},
+           giveni={A\bibinitperiod}}}%
+        {{hash=ca53e17fa6b04e9e4f41913fc043e10a}{%
+           family={Burin},
+           familyi={B\bibinitperiod},
+           given={Alexander\bibnamedelima L.},
+           giveni={A\bibinitperiod\bibinitdelim L\bibinitperiod}}}%
+        {{hash=4af611cd7b746c05d4e5a7202e98b147}{%
+           family={Schechter},
+           familyi={S\bibinitperiod},
+           given={Moshe},
+           giveni={M\bibinitperiod}}}%
+        {{hash=f7c9988b3b08b6910f091b14136730c8}{%
+           family={Osborn},
+           familyi={O\bibinitperiod},
+           given={Kevin\bibnamedelima D.},
+           giveni={K\bibinitperiod\bibinitdelim D\bibinitperiod}}}%
+      }
+      \strng{namehash}{7b924fea715adab3f1739ac11fc5641b}
+      \strng{fullhash}{b408fdb065b0758cf5afbfcca22121e4}
+      \strng{fullhashraw}{b408fdb065b0758cf5afbfcca22121e4}
+      \strng{bibnamehash}{7b924fea715adab3f1739ac11fc5641b}
+      \strng{authorbibnamehash}{7b924fea715adab3f1739ac11fc5641b}
+      \strng{authornamehash}{7b924fea715adab3f1739ac11fc5641b}
+      \strng{authorfullhash}{b408fdb065b0758cf5afbfcca22121e4}
+      \strng{authorfullhashraw}{b408fdb065b0758cf5afbfcca22121e4}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{abstract}{Abstract Quantum two-level systems (TLSs) intrinsic to glasses induce decoherence in many modern quantum devices, such as superconducting qubits. Although the low-temperature physics of these TLSs is usually well-explained by a phenomenological standard tunneling model of independent TLSs, the nature of these TLSs, as well as their behavior out of equilibrium and at high energies above 1 K, remain inconclusive. Here we measure the non-equilibrium dielectric loss of TLSs in amorphous silicon using a superconducting resonator, where energies of TLSs are varied in time using a swept electric field. Our results show the existence of two distinct ensembles of TLSs, interacting weakly and strongly with phonons, where the latter also possesses anomalously large electric dipole moment. These results may shed new light on the low temperature characteristics of amorphous solids, and hold implications to experiments and applications in quantum devices using time-varying electric fields.}
+      \field{day}{10}
+      \field{issn}{2045-2322}
+      \field{journaltitle}{Scientific Reports}
+      \field{langid}{english}
+      \field{month}{10}
+      \field{number}{1}
+      \field{shortjournal}{Sci Rep}
+      \field{title}{Experimentally Revealing Anomalously Large Dipoles in the Dielectric of a Quantum Circuit}
+      \field{urlday}{2}
+      \field{urlmonth}{12}
+      \field{urlyear}{2026}
+      \field{volume}{12}
+      \field{year}{2022}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \field{pages}{16960}
+      \range{pages}{1}
+      \verb{doi}
+      \verb 10.1038/s41598-022-21256-7
+      \endverb
+      \verb{file}
+      \verb C:\Users\royp1\Zotero\storage\CVYBVCPH\Yu et al. - 2022 - Experimentally revealing anomalously large dipoles in the dielectric of a quantum circuit.pdf
+      \endverb
+      \verb{urlraw}
+      \verb https://www.nature.com/articles/s41598-022-21256-7
+      \endverb
+      \verb{url}
+      \verb https://www.nature.com/articles/s41598-022-21256-7
+      \endverb
+    \endentry
+    \entry{efros1975}{article}{}{}
+      \name{author}{2}{}{%
+        {{hash=2a19fa270a0e747df7319be6f117f4a6}{%
+           family={Efros},
+           familyi={E\bibinitperiod},
+           given={A.\bibnamedelimi L.},
+           giveni={A\bibinitperiod\bibinitdelim L\bibinitperiod}}}%
+        {{hash=c2af48df6cf41555233829cb16168794}{%
+           family={Shklovskii},
+           familyi={S\bibinitperiod},
+           given={B.\bibnamedelimi I.},
+           giveni={B\bibinitperiod\bibinitdelim I\bibinitperiod}}}%
+      }
+      \strng{namehash}{146b2d3f27fd4583a710b7f35bc45ef0}
+      \strng{fullhash}{146b2d3f27fd4583a710b7f35bc45ef0}
+      \strng{fullhashraw}{146b2d3f27fd4583a710b7f35bc45ef0}
+      \strng{bibnamehash}{146b2d3f27fd4583a710b7f35bc45ef0}
+      \strng{authorbibnamehash}{146b2d3f27fd4583a710b7f35bc45ef0}
+      \strng{authornamehash}{146b2d3f27fd4583a710b7f35bc45ef0}
+      \strng{authorfullhash}{146b2d3f27fd4583a710b7f35bc45ef0}
+      \strng{authorfullhashraw}{146b2d3f27fd4583a710b7f35bc45ef0}
+      \field{sortinit}{2}
+      \field{sortinithash}{8b555b3791beccb63322c22f3320aa9a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{abstract}{The Coulomb interaction between localized electrons is shown to create a 'soft' gap in the density of states near the Fermi level. The new temperature dependence of the hopping DC conductivity is the most important manifestation of the gap. The form of the density of states within the gap is discussed.}
+      \field{issn}{0022-3719}
+      \field{journaltitle}{Journal of Physics C: Solid State Physics}
+      \field{langid}{english}
+      \field{month}{2}
+      \field{number}{4}
+      \field{shortjournal}{J. Phys. C: Solid State Phys.}
+      \field{title}{Coulomb Gap and Low Temperature Conductivity of Disordered Systems}
+      \field{urlday}{5}
+      \field{urlmonth}{12}
+      \field{urlyear}{2026}
+      \field{volume}{8}
+      \field{year}{1975}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \field{pages}{L49}
+      \range{pages}{1}
+      \verb{doi}
+      \verb 10.1088/0022-3719/8/4/003
+      \endverb
+      \verb{file}
+      \verb C:\Users\royp1\Zotero\storage\AH3LBNLS\Efros and Shklovskii - 1975 - Coulomb gap and low temperature conductivity of disordered systems.pdf
+      \endverb
+      \verb{urlraw}
+      \verb https://doi.org/10.1088/0022-3719/8/4/003
+      \endverb
+      \verb{url}
+      \verb https://doi.org/10.1088/0022-3719/8/4/003
+      \endverb
+    \endentry
+    \entry{phillips1987}{article}{}{}
+      \name{author}{1}{}{%
+        {{hash=a4374ff3e547ba0356d439f3456e4bbc}{%
+           family={Phillips},
+           familyi={P\bibinitperiod},
+           given={W.\bibnamedelimi A.},
+           giveni={W\bibinitperiod\bibinitdelim A\bibinitperiod}}}%
+      }
+      \strng{namehash}{a4374ff3e547ba0356d439f3456e4bbc}
+      \strng{fullhash}{a4374ff3e547ba0356d439f3456e4bbc}
+      \strng{fullhashraw}{a4374ff3e547ba0356d439f3456e4bbc}
+      \strng{bibnamehash}{a4374ff3e547ba0356d439f3456e4bbc}
+      \strng{authorbibnamehash}{a4374ff3e547ba0356d439f3456e4bbc}
+      \strng{authornamehash}{a4374ff3e547ba0356d439f3456e4bbc}
+      \strng{authorfullhash}{a4374ff3e547ba0356d439f3456e4bbc}
+      \strng{authorfullhashraw}{a4374ff3e547ba0356d439f3456e4bbc}
+      \field{sortinit}{3}
+      \field{sortinithash}{ad6fe7482ffbd7b9f99c9e8b5dccd3d7}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{abstract}{This review covers a wide range of experimental and theoretical studies of two-level or tunnelling states in glasses. Emphasis is on fundamental physics rather than a detailed comparison of experiment and theory. Sections cover the static and dynamic properties of tunnelling states, their contribution to thermal properties and their response to weak and strong electric and acoustic fields, both steady state and pulsed. A section on metallic glasses focuses on the importance of electron tunnelling-state interactions, and a final section illustrates approaches to a microscopic description by means of selected examples.}
+      \field{day}{1}
+      \field{issn}{0034-4885, 1361-6633}
+      \field{journaltitle}{Reports on Progress in Physics}
+      \field{langid}{english}
+      \field{month}{12}
+      \field{number}{12}
+      \field{shortjournal}{Rep. Prog. Phys.}
+      \field{title}{Two-Level States in Glasses}
+      \field{urlday}{5}
+      \field{urlmonth}{12}
+      \field{urlyear}{2026}
+      \field{volume}{50}
+      \field{year}{1987}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \field{pages}{1657\bibrangedash 1708}
+      \range{pages}{52}
+      \verb{doi}
+      \verb 10.1088/0034-4885/50/12/003
+      \endverb
+      \verb{file}
+      \verb C:\Users\royp1\Zotero\storage\F8FKEI5W\Phillips - 1987 - Two-level states in glasses.pdf
+      \endverb
+      \verb{urlraw}
+      \verb https://iopscience.iop.org/article/10.1088/0034-4885/50/12/003
+      \endverb
+      \verb{url}
+      \verb https://iopscience.iop.org/article/10.1088/0034-4885/50/12/003
+      \endverb
+    \endentry
+    \entry{akulin1992}{article}{}{}
+      \name{author}{2}{}{%
+        {{hash=f4cb2b269c85b2d764294a137f35e2dd}{%
+           family={Akulin},
+           familyi={A\bibinitperiod},
+           given={V.\bibnamedelimi M.},
+           giveni={V\bibinitperiod\bibinitdelim M\bibinitperiod}}}%
+        {{hash=e1c7b25f9aaf73024acaa92b1b2cd16b}{%
+           family={Schleich},
+           familyi={S\bibinitperiod},
+           given={W.\bibnamedelimi P.},
+           giveni={W\bibinitperiod\bibinitdelim P\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {American Physical Society}%
+      }
+      \strng{namehash}{baa54f8688fbede2c6bcebdf1cfdd1e9}
+      \strng{fullhash}{baa54f8688fbede2c6bcebdf1cfdd1e9}
+      \strng{fullhashraw}{baa54f8688fbede2c6bcebdf1cfdd1e9}
+      \strng{bibnamehash}{baa54f8688fbede2c6bcebdf1cfdd1e9}
+      \strng{authorbibnamehash}{baa54f8688fbede2c6bcebdf1cfdd1e9}
+      \strng{authornamehash}{baa54f8688fbede2c6bcebdf1cfdd1e9}
+      \strng{authorfullhash}{baa54f8688fbede2c6bcebdf1cfdd1e9}
+      \strng{authorfullhashraw}{baa54f8688fbede2c6bcebdf1cfdd1e9}
+      \field{sortinit}{6}
+      \field{sortinithash}{b33bc299efb3c36abec520a4c896a66d}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{abstract}{Exact analytical solutions for the problem of term crossing are obtained for decaying levels with the help of the Laplace contour-integral method. For the case of fast passage through resonance and for the case of slow decay, simple asymptotic expressions are found from the exact solution in terms of Whittaker functions.}
+      \field{day}{1}
+      \field{journaltitle}{Physical Review A}
+      \field{month}{10}
+      \field{number}{7}
+      \field{shortjournal}{Phys. Rev. A}
+      \field{title}{Landau-{{Zener}} Transition to a Decaying Level}
+      \field{urlday}{28}
+      \field{urlmonth}{12}
+      \field{urlyear}{2026}
+      \field{volume}{46}
+      \field{year}{1992}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \field{pages}{4110\bibrangedash 4113}
+      \range{pages}{4}
+      \verb{doi}
+      \verb 10.1103/PhysRevA.46.4110
+      \endverb
+      \verb{file}
+      \verb C\:\\Users\\royp1\\Zotero\\storage\\2KDA274R\\Akulin and Schleich - 1992 - Landau-Zener transition to a decaying level.pdf;C\:\\Users\\royp1\\Zotero\\storage\\PQHEA7BZ\\PhysRevA.46.html
+      \endverb
+      \verb{urlraw}
+      \verb https://link.aps.org/doi/10.1103/PhysRevA.46.4110
+      \endverb
+      \verb{url}
+      \verb https://link.aps.org/doi/10.1103/PhysRevA.46.4110
+      \endverb
+    \endentry
+    \entry{vitanov1997}{article}{}{}
+      \name{author}{2}{}{%
+        {{hash=97eb947f8d72c6428dcdb147b4a835f4}{%
+           family={Vitanov},
+           familyi={V\bibinitperiod},
+           given={N.\bibnamedelimi V.},
+           giveni={N\bibinitperiod\bibinitdelim V\bibinitperiod}}}%
+        {{hash=6ab171f02ad382d5b486018d7ed92227}{%
+           family={Stenholm},
+           familyi={S\bibinitperiod},
+           given={S.},
+           giveni={S\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {American Physical Society}%
+      }
+      \strng{namehash}{6f81d0ff5731e94c6cf4138865177201}
+      \strng{fullhash}{6f81d0ff5731e94c6cf4138865177201}
+      \strng{fullhashraw}{6f81d0ff5731e94c6cf4138865177201}
+      \strng{bibnamehash}{6f81d0ff5731e94c6cf4138865177201}
+      \strng{authorbibnamehash}{6f81d0ff5731e94c6cf4138865177201}
+      \strng{authornamehash}{6f81d0ff5731e94c6cf4138865177201}
+      \strng{authorfullhash}{6f81d0ff5731e94c6cf4138865177201}
+      \strng{authorfullhashraw}{6f81d0ff5731e94c6cf4138865177201}
+      \field{sortinit}{7}
+      \field{sortinithash}{108d0be1b1bee9773a1173443802c0a3}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{abstract}{The paper presents an analytic study of a two-state system which interacts with an external pulsed field. The excited state is supposed to decay out of the system with a decay rate Γ. We present two exact analytic solutions, viz., the finite Landau-Zener model and the Demkov-Kunike model. We also derive an approximate formula for arbitrary pulse shapes and detunings in the limit of a large decay rate. It gives the exact result for the original Landau-Zener model and the correct asymptotics for large Γ in the general case. We conclude that the independence of the final ground-state population on the decay rate, recently established for the original Landau-Zener model [V. M. Akulin and W. P. Schleich, Phys. Rev. A 46, 4110 (1992)], is only valid for the latter and not for any other model. The results show that the population loss ultimately decreases at large decay rates which can be viewed as a quantum analog of the overdamped oscillator.}
+      \field{day}{1}
+      \field{journaltitle}{Physical Review A}
+      \field{month}{4}
+      \field{number}{4}
+      \field{shortjournal}{Phys. Rev. A}
+      \field{title}{Pulsed Excitation of a Transition to a Decaying Level}
+      \field{urlday}{28}
+      \field{urlmonth}{12}
+      \field{urlyear}{2026}
+      \field{volume}{55}
+      \field{year}{1997}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \field{pages}{2982\bibrangedash 2988}
+      \range{pages}{7}
+      \verb{doi}
+      \verb 10.1103/PhysRevA.55.2982
+      \endverb
+      \verb{file}
+      \verb C\:\\Users\\royp1\\Zotero\\storage\\WG6RZUQ9\\Vitanov and Stenholm - 1997 - Pulsed excitation of a transition to a decaying level.pdf;C\:\\Users\\royp1\\Zotero\\storage\\GURS4UF7\\PhysRevA.55.html
+      \endverb
+      \verb{urlraw}
+      \verb https://link.aps.org/doi/10.1103/PhysRevA.55.2982
+      \endverb
+      \verb{url}
+      \verb https://link.aps.org/doi/10.1103/PhysRevA.55.2982
+      \endverb
+    \endentry
+    \entry{inokuti1965}{article}{}{}
+      \name{author}{2}{}{%
+        {{hash=f25c55745d03ef5b9531d54f1fda4be3}{%
+           family={Inokuti},
+           familyi={I\bibinitperiod},
+           given={Mitio},
+           giveni={M\bibinitperiod}}}%
+        {{hash=87fdab528f3ad7959d752729ef18e6c6}{%
+           family={Hirayama},
+           familyi={H\bibinitperiod},
+           given={Fumio},
+           giveni={F\bibinitperiod}}}%
+      }
+      \list{publisher}{1}{%
+        {AIP Publishing}%
+      }
+      \strng{namehash}{bb4952aaf1c7a91fee86f5f7656eef9b}
+      \strng{fullhash}{bb4952aaf1c7a91fee86f5f7656eef9b}
+      \strng{fullhashraw}{bb4952aaf1c7a91fee86f5f7656eef9b}
+      \strng{bibnamehash}{bb4952aaf1c7a91fee86f5f7656eef9b}
+      \strng{authorbibnamehash}{bb4952aaf1c7a91fee86f5f7656eef9b}
+      \strng{authornamehash}{bb4952aaf1c7a91fee86f5f7656eef9b}
+      \strng{authorfullhash}{bb4952aaf1c7a91fee86f5f7656eef9b}
+      \strng{authorfullhashraw}{bb4952aaf1c7a91fee86f5f7656eef9b}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{abstract}{The decay of donor luminescence in a rigid solution when modified by electronic energy transfer by the exchange mechanism is treated theoretically. The rate con}
+      \field{day}{15}
+      \field{issn}{0021-9606}
+      \field{journaltitle}{The Journal of Chemical Physics}
+      \field{langid}{english}
+      \field{month}{9}
+      \field{number}{6}
+      \field{shortjournal}{J. Chem. Phys.}
+      \field{title}{Influence of {{Energy Transfer}} by the {{Exchange Mechanism}} on {{Donor Luminescence}}}
+      \field{urlday}{28}
+      \field{urlmonth}{12}
+      \field{urlyear}{2026}
+      \field{volume}{43}
+      \field{year}{1965}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \field{pages}{1978\bibrangedash 1989}
+      \range{pages}{12}
+      \verb{doi}
+      \verb 10.1063/1.1697063
+      \endverb
+      \verb{file}
+      \verb C:\Users\royp1\Zotero\storage\EBDA8CCT\Inokuti and Hirayama - 1965 - Influence of Energy Transfer by the Exchange Mechanism on Donor Luminescence.pdf
+      \endverb
+      \verb{urlraw}
+      \verb https://pubs.aip.org/aip/jcp/article/43/6/1978/79035/Influence-of-Energy-Transfer-by-the-Exchange
+      \endverb
+      \verb{url}
+      \verb https://pubs.aip.org/aip/jcp/article/43/6/1978/79035/Influence-of-Energy-Transfer-by-the-Exchange
+      \endverb
+    \endentry
+    \entry{schechter2013}{article}{}{}
+      \name{author}{2}{}{%
+        {{hash=5ba387f42c2137c001e85364528b03bc}{%
+           family={Schechter},
+           familyi={S\bibinitperiod},
+           given={M.},
+           giveni={M\bibinitperiod}}}%
+        {{hash=55b7c0827d037b0d23f0779d53467250}{%
+           family={Stamp},
+           familyi={S\bibinitperiod},
+           given={P.\bibnamedelimi C.\bibnamedelimi E.},
+           giveni={P\bibinitperiod\bibinitdelim C\bibinitperiod\bibinitdelim E\bibinitperiod}}}%
+      }
+      \strng{namehash}{7fbe2ecb6816fbe5b6ae85e4a89ff9c2}
+      \strng{fullhash}{7fbe2ecb6816fbe5b6ae85e4a89ff9c2}
+      \strng{fullhashraw}{7fbe2ecb6816fbe5b6ae85e4a89ff9c2}
+      \strng{bibnamehash}{7fbe2ecb6816fbe5b6ae85e4a89ff9c2}
+      \strng{authorbibnamehash}{7fbe2ecb6816fbe5b6ae85e4a89ff9c2}
+      \strng{authornamehash}{7fbe2ecb6816fbe5b6ae85e4a89ff9c2}
+      \strng{authorfullhash}{7fbe2ecb6816fbe5b6ae85e4a89ff9c2}
+      \strng{authorfullhashraw}{7fbe2ecb6816fbe5b6ae85e4a89ff9c2}
+      \field{sortinit}{1}
+      \field{sortinithash}{4f6aaa89bab872aa0999fec09ff8e98a}
+      \field{labelnamesource}{author}
+      \field{labeltitlesource}{title}
+      \field{day}{5}
+      \field{issn}{1098-0121, 1550-235X}
+      \field{journaltitle}{Physical Review B}
+      \field{langid}{english}
+      \field{month}{11}
+      \field{number}{17}
+      \field{shortjournal}{Phys. Rev. B}
+      \field{title}{Inversion Symmetric Two-Level Systems and the Low-Temperature Universality in Disordered Solids}
+      \field{urlday}{5}
+      \field{urlmonth}{12}
+      \field{urlyear}{2026}
+      \field{volume}{88}
+      \field{year}{2013}
+      \field{dateera}{ce}
+      \field{urldateera}{ce}
+      \field{pages}{174202}
+      \range{pages}{1}
+      \verb{doi}
+      \verb 10.1103/PhysRevB.88.174202
+      \endverb
+      \verb{file}
+      \verb C\:\\Users\\royp1\\Zotero\\storage\\9RFJU3BX\\Schechter and Stamp - 2013 - Low temperature universality in disordered solids.pdf;C\:\\Users\\royp1\\Zotero\\storage\\PL5DN5EV\\Schechter and Stamp - 2013 - Inversion symmetric two-level systems and the low-temperature universality in disordered solids.pdf
+      \endverb
+      \verb{urlraw}
+      \verb https://link.aps.org/doi/10.1103/PhysRevB.88.174202
+      \endverb
+      \verb{url}
+      \verb https://link.aps.org/doi/10.1103/PhysRevB.88.174202
+      \endverb
+      \keyw{Condensed Matter - Disordered Systems and Neural Networks,Condensed Matter - Materials Science}
+    \endentry
+  \enddatalist
+\endrefsection
+\endinput
+
