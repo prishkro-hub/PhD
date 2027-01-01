@@ -27,18 +27,36 @@ export MKL_DYNAMIC=FALSE
 export OMP_NUM_THREADS=1
 export OPENBLAS_CORETYPE=Haswell
 
-# 5. Define Specific Output Log (separate log file when OUTER_ONLY=1)
+# 5. Determine scaling-law & log-file suffix (matches benchmark_solver.py naming)
+HAS_SCALING=0
+if [ -n "${ENV_MODELS:-}" ] && [ "${ENV_MODELS}" != "const" ]; then
+    HAS_SCALING=1
+    # Swept-bath models are physically outer-excursion (E > E0); default OUTER_ONLY=1 unless explicitly 0
+    if [ -z "${OUTER_ONLY+x}" ]; then
+        OUTER_ONLY=1
+    fi
+fi
+
 LOG_SUFFIX=""
-if [ "${OUTER_ONLY:-0}" = "1" ]; then
+if [ -n "${BENCH_TAG:-}" ]; then
+    LOG_SUFFIX="_${BENCH_TAG}"
+elif [ "${HAS_SCALING}" = "1" ]; then
+    if [ "${OUTER_ONLY:-0}" = "1" ]; then
+        LOG_SUFFIX="_scaling_outer"
+    else
+        LOG_SUFFIX="_scaling"
+    fi
+elif [ "${OUTER_ONLY:-0}" = "1" ]; then
     LOG_SUFFIX="_outer"
 fi
 LOG_FILE="${LOGS}/Bloch_Benchmark${LOG_SUFFIX}.log"
 
-echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${ROUTE_TAG} | ${PASS_TAG} | PARAMS_FROM=${PARAMS_FROM:-self} | OUTER_ONLY=${OUTER_ONLY:-0} | THREADS=$NUMBA_NUM_THREADS) ---" > "$LOG_FILE"
+echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${ROUTE_TAG} | ${PASS_TAG} | PARAMS_FROM=${PARAMS_FROM:-self} | ENV_MODELS=${ENV_MODELS:-const} | GAMMA_ENV_MHZ=${GAMMA_ENV_MHZ:-default} | NU_REF_KHZ=${NU_REF_KHZ:-432.876} | OUTER_ONLY=${OUTER_ONLY:-0} | REUSE_BASELINES=${REUSE_BASELINES:-0} | THREADS=$NUMBA_NUM_THREADS) ---" > "$LOG_FILE"
 echo "Target Logs: ${LOGS} | Target Outputs: ${OUTPUTS}" >> "$LOG_FILE"
 
-# 6. Execute (forwards PARAMS_FROM, GAMMA_ENV_MHZ, OUTER_ONLY=1 + any CLI flags)
-#    Tip for qsub -v: use '+' to pass multiple gamma_env values safely, e.g. GAMMA_ENV_MHZ=0.0+0.15+0.30
+# 6. Execute (forwards env vars + any trailing CLI flags)
+#    Tip for qsub -v: use '+' to pass multiple values safely, e.g.:
+#      qsub -v ACTIVE_VOLTAGE=3V,PARAMS_FROM=Joint_3V_5V,ENV_MODELS=const+swept3d+swept2d,GAMMA_ENV_MHZ=0.0+0.20,OUTER_ONLY=1,REUSE_BASELINES=1,SKIP_CLAMP=1 Loss/Analysis/benchmark_solver.sh
 EXTRA_ARGS=()
 if [ -n "${PARAMS_FROM:-}" ]; then
     EXTRA_ARGS+=(--params-from "${PARAMS_FROM}")
@@ -46,8 +64,26 @@ fi
 if [ -n "${GAMMA_ENV_MHZ:-}" ]; then
     EXTRA_ARGS+=(--gamma-env "${GAMMA_ENV_MHZ}")
 fi
+if [ -n "${ENV_MODELS:-}" ]; then
+    EXTRA_ARGS+=(--env-models "${ENV_MODELS}")
+fi
+if [ -n "${NU_REF_KHZ:-}" ]; then
+    EXTRA_ARGS+=(--nu-ref-khz "${NU_REF_KHZ}")
+fi
+if [ "${NO_GAP_MOD:-0}" = "1" ]; then
+    EXTRA_ARGS+=(--no-gap-mod)
+fi
 if [ "${OUTER_ONLY:-0}" = "1" ]; then
     EXTRA_ARGS+=(--outer-only)
+fi
+if [ "${SKIP_CLAMP:-0}" = "1" ]; then
+    EXTRA_ARGS+=(--skip-clamp)
+fi
+if [ "${REUSE_BASELINES:-0}" = "1" ]; then
+    EXTRA_ARGS+=(--reuse-baselines)
+fi
+if [ -n "${BENCH_TAG:-}" ]; then
+    EXTRA_ARGS+=(--tag "${BENCH_TAG}")
 fi
 
 python -u Loss/Analysis/benchmark_solver.py "${EXTRA_ARGS[@]}" "$@" >> "$LOG_FILE" 2>&1
