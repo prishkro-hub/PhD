@@ -6,6 +6,7 @@ material = "Al-Sapp"
 resonator = "6789_MHz"
 voltage = "5V"
 spatial_mode = "hfss_histogram"
+pass = 2
 
 # =============================================
 # 2. SHARED QUADRATURE & SOLVER SETTINGS
@@ -15,7 +16,17 @@ n_grid = 45
 n_spatial = 12
 n_quad = 40
 n_graz = 16
+n_pos = 16
 nn_cutoff = 100
+# Periodic oscillating-sweep mode (Mode 4: microscopic 3D swept-bath + dynamic soft gap)
+grid_periodic = true
+tau_periodic = true
+tau_alpha_cross = 0.0         # Global fallback (per-resonator alpha_cross below takes precedence)
+tau_gamma_env_MHz = 0.0       # Legacy constant-rate fallback (auto-zeroed when alpha_cross > 0)
+tau_env_outer_only = true
+tau_f_gap_mode = "auto"
+tau_f_gap_nu_ref_kHz = 432.876
+tau_f_gap_ref_fallback = 0.60
 
 # =============================================
 # 3. TAU-TLS STAGE (Per-Voltage nu_cut_hz)
@@ -127,6 +138,7 @@ hfss_prefix = "LS10LW5_"
 hfss_length_m = 0.01484
 hfss_edc_energy_2d = 4.4838e-11
 sweep_cut_VHz = 2800.0
+alpha_cross = 0.00380         # Zero-free-parameter 16.88 * C0 (C0 = 2.25e-4)
 
 [resonators.Al-Sapp.6789_MHz]
 f0_GHz = 6.789
@@ -136,6 +148,7 @@ hfss_prefix = "LS5LW5_"
 hfss_length_m = 0.0135
 hfss_edc_energy_2d = 5.8015e-11
 sweep_cut_VHz = 1650.0
+alpha_cross = 0.00675         # Zero-free-parameter 16.88 * C0 (C0 = 4.00e-4)
 
 [resonators.Al-Sapp.7308_MHz]
 f0_GHz = 7.308
