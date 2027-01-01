@@ -14,6 +14,7 @@ from bloch_solver import (
     RABI_COEFF,
     V_COEFF,
     build_quadrature,
+    compute_empirical_f_gap,
     compute_unit_loss_curve,
     eval_unit_loss_curve_mode,
     load_spatial_nodes,
@@ -49,12 +50,30 @@ TAU_PERIODIC = _parse_bool(
     os.environ.get("TAU_PERIODIC", slv_cfg.get("tau_periodic", True)),
     default=True,
 )
-TAU_GAMMA_ENV_MHZ = float(
-    os.environ.get("TAU_GAMMA_ENV_MHZ", slv_cfg.get("tau_gamma_env_MHz", 0.30))
+TAU_ALPHA_CROSS = float(
+    os.environ.get("TAU_ALPHA_CROSS", slv_cfg.get("tau_alpha_cross", 0.0))
 )
+if TAU_ALPHA_CROSS > 0.0:
+    # Prevent accidental double-counting of constant Gamma_env on top of microscopic alpha_cross
+    # unless TAU_GAMMA_ENV_MHZ is explicitly supplied via environment override.
+    TAU_GAMMA_ENV_MHZ = float(os.environ.get("TAU_GAMMA_ENV_MHZ", 0.0))
+else:
+    TAU_GAMMA_ENV_MHZ = float(
+        os.environ.get("TAU_GAMMA_ENV_MHZ", slv_cfg.get("tau_gamma_env_MHz", 0.30))
+    )
+
 TAU_ENV_OUTER_ONLY = _parse_bool(
     os.environ.get("TAU_ENV_OUTER_ONLY", slv_cfg.get("tau_env_outer_only", True)),
     default=True,
+)
+TAU_F_GAP_MODE = str(
+    os.environ.get("TAU_F_GAP_MODE", slv_cfg.get("tau_f_gap_mode", "auto"))
+).strip().lower()
+TAU_F_GAP_NU_REF_KHZ = float(
+    os.environ.get("TAU_F_GAP_NU_REF_KHZ", slv_cfg.get("tau_f_gap_nu_ref_kHz", 432.876))
+)
+TAU_F_GAP_REF_FALLBACK = float(
+    os.environ.get("TAU_F_GAP_REF_FALLBACK", slv_cfg.get("tau_f_gap_ref_fallback", 0.60))
 )
 
 F0_GHZ = resolve_f0_ghz(cfg)
@@ -84,6 +103,39 @@ def get_tan_bg(volt_str):
         return 10.0 ** float(tau_fit["log10_tan_bg"])
     bg_fit = get_fitted_stage_params("tan_tau0_results", volt=volt_str)
     return 10.0 ** float(bg_fit["log10_tan_bg"])
+
+
+def resolve_tan_s0_max(volt_str):
+    """
+    Resolves per-voltage plateau tan_S0_max [dimensionless] for f_gap(nu) = tan_S0(nu) / tan_S0_max,
+    strictly decoupled from S_fit dipoles (uses only low-power tan_S0_results or explicit override).
+    Returns None if not yet available (triggering the 432.9 kHz -> 0.60 anchor fallback).
+    """
+    env_ppm = os.environ.get(f"TAU_TAN_S0_MAX_PPM_{volt_str}", os.environ.get("TAU_TAN_S0_MAX_PPM"))
+    if env_ppm is not None and str(env_ppm).strip():
+        return float(env_ppm) * 1e-6
+    env_raw = os.environ.get(f"TAU_TAN_S0_MAX_{volt_str}", os.environ.get("TAU_TAN_S0_MAX"))
+    if env_raw is not None and str(env_raw).strip():
+        return float(env_raw)
+
+    cur_pass = int(cfg["pass_num"])
+    pass_candidates = [cur_pass] + ([cur_pass - 1] if cur_pass > 1 else [])
+    for p_try in pass_candidates:
+        try:
+            ts_fit = get_fitted_stage_params("tan_S0_results", volt=volt_str, pass_num=p_try)
+        except Exception:
+            continue
+        for k in ("log10_tan_S0_max", "log10_A"):
+            if k in ts_fit and np.isfinite(float(ts_fit[k])):
+                return 10.0 ** float(ts_fit[k])
+        for k in ("tan_S0_max_ppm", "A_ppm"):
+            if k in ts_fit and float(ts_fit[k]) > 0.0:
+                return float(ts_fit[k]) * 1e-6
+        for k in ("tan_S0_max", "A"):
+            if k in ts_fit and float(ts_fit[k]) > 0.0:
+                val = float(ts_fit[k])
+                return val if val < 1e-2 else (val * 1e-6)
+    return None
 
 
 # =====================================
@@ -123,8 +175,15 @@ if __name__ == "__main__":
     route_prefix = "HYBRID" if cfg["is_hybrid"] else ("JOINT" if IS_JOINT else "SINGLE")
     mode_label = f"{route_prefix} ({', '.join(TARGET_VOLTAGES)}) | {cfg['pass_tag']}"
     if TAU_PERIODIC:
-        scope_str = "Outer-Only" if TAU_ENV_OUTER_ONLY else "Full-Cycle"
-        solver_label = f"Periodic CN [{scope_str}, g_env={TAU_GAMMA_ENV_MHZ:g} MHz]"
+        if TAU_ALPHA_CROSS > 0.0:
+            extra_g = f", g_env={TAU_GAMMA_ENV_MHZ:g} MHz" if TAU_GAMMA_ENV_MHZ > 0.0 else ""
+            solver_label = (
+                f"Periodic CN [Micro-3D Swept-Bath, alpha_cross={TAU_ALPHA_CROSS:.5g}, "
+                f"f_gap={TAU_F_GAP_MODE}{extra_g}]"
+            )
+        else:
+            scope_str = "Outer-Only" if TAU_ENV_OUTER_ONLY else "Full-Cycle"
+            solver_label = f"Periodic CN [{scope_str}, g_env={TAU_GAMMA_ENV_MHZ:g} MHz]"
     else:
         solver_label = "Domain-Split DblHyp CN"
 
@@ -147,7 +206,7 @@ if __name__ == "__main__":
 
         eb_v, loss_v, eac_v, nph_v, nu_v, drive_v = load_loss_data(v_cfg["clean_csv"], v_bias)
 
-        # Reference single-ramp DblHyp curve (always computed; anchors intra-valley y_tau_mem cleanly)
+        # Reference single-ramp DblHyp curve (always computed; anchors y_tau_mem and low-power f_gap)
         unit_loss_dbl = compute_unit_loss_curve(
             P_TAU_D,
             G1_GHZ,
@@ -158,6 +217,22 @@ if __name__ == "__main__":
             SPATIAL,
             nn_val=NN,
         )
+
+        # Compute low-power (P <= -60 dBm) dynamic soft-gap factor f_gap(nu) in [0, 1]
+        y_S_dbl_v = loss_v - (tan_bg_v + TAN0 * unit_loss_dbl)
+        if TAU_ALPHA_CROSS > 0.0 and TAU_F_GAP_MODE in ("flat", "none", "ones"):
+            f_gap_v = np.ones(len(nu_v), dtype=np.float64)
+            gap_meta = {"mode": "flat(1.0)", "tan_s0_max_used": 0.0}
+        else:
+            tan_s0_max_v = resolve_tan_s0_max(v_str)
+            f_gap_v, gap_meta = compute_empirical_f_gap(
+                nu_v,
+                drive_v,
+                y_S_dbl_v,
+                tan_s0_max=tan_s0_max_v,
+                nu_ref_khz=TAU_F_GAP_NU_REF_KHZ,
+                f_gap_ref_fallback=TAU_F_GAP_REF_FALLBACK,
+            )
 
         if TAU_PERIODIC:
             unit_loss = compute_unit_loss_curve(
@@ -173,6 +248,8 @@ if __name__ == "__main__":
                 nu_arr=nu_v,
                 gamma_env_ghz=TAU_GAMMA_ENV_MHZ * 1e-3,
                 env_outer_only=TAU_ENV_OUTER_ONLY,
+                alpha_cross=TAU_ALPHA_CROSS,
+                f_gap_arr=f_gap_v if TAU_ALPHA_CROSS > 0.0 else None,
             )
         else:
             unit_loss = unit_loss_dbl
@@ -225,24 +302,32 @@ if __name__ == "__main__":
             "y_tau_pure": tau_loss_pure,
             "y_tau_mem": y_tau_mem,
             "y_tau_per_shift": y_tau_per_shift,
+            "f_gap": f_gap_v,
             "y_S": s_loss,
             "V_bias": np.full(len(loss_v), v_bias, dtype=np.float64),
             "voltage": v_str,
         })
         dfs_out.append(df_v)
 
+        gap_msg = ""
+        if TAU_PERIODIC and TAU_ALPHA_CROSS > 0.0:
+            gap_msg = (
+                f" | f_gap[{gap_meta['mode']}] (tan_S0_max={gap_meta['tan_s0_max_used']*1e6:.2f} ppm, "
+                f"range=[{float(np.min(f_gap_v)):.3f}, {float(np.max(f_gap_v)):.3f}])"
+            )
+
         if IS_JOINT:
             per_v_path = COMP_DIR / f"processed_compute_{v_str}.csv"
             df_v.to_csv(per_v_path, index=False)
             print(
-                f"  [{v_str}] N={len(df_v)} | tan_bg={tan_bg_v:.4e} | "
+                f"  [{v_str}] N={len(df_v)} | tan_bg={tan_bg_v:.4e}{gap_msg} | "
                 f"max_per_shift={float(np.max(y_tau_per_shift))*1e6:.3f} ppm | "
                 f"{time.time() - t_v0:.2f} s | Saved slice to {per_v_path.name}",
                 flush=True,
             )
         else:
             print(
-                f"  [{v_str}] N={len(df_v)} | tan_bg={tan_bg_v:.4e} | "
+                f"  [{v_str}] N={len(df_v)} | tan_bg={tan_bg_v:.4e}{gap_msg} | "
                 f"max_per_shift={float(np.max(y_tau_per_shift))*1e6:.3f} ppm | "
                 f"{time.time() - t_v0:.2f} s",
                 flush=True,

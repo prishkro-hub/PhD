@@ -15,7 +15,7 @@ V_COEFF = (2.0 * DEBYE / HBAR) * 1e-18      # (2 * p [D] * dE_dt [V/(m*s)]) -> (
 
 
 # =====================================
-# 2. CONFIG, QUADRATURE & SPATIAL HELPERS
+# 2. CONFIG, QUADRATURE, SPATIAL & DYNAMIC-GAP HELPERS
 # =====================================
 def resolve_f0_ghz(cfg, override_ghz=None):
     """Resolves resonator center frequency f0 in GHz from override, config spec, or resonator name."""
@@ -118,6 +118,99 @@ def load_spatial_nodes(cfg):
         "r_min": r_min,
         "r_max": r_max,
     }
+
+
+def compute_empirical_f_gap(
+    nu,
+    power,
+    y_S_ref,
+    tan_s0_max=None,
+    nu_ref_khz=432.876,
+    f_gap_ref_fallback=0.60,
+    p_low_cut=-60.0,
+):
+    """
+    Computes the low-power (P <= p_low_cut) dynamic Efros-Shklovskii soft-gap factor
+      f_gap(nu) = tan_S0(nu) / tan_S0_max in [0, 1]
+    strictly decoupled from S_fit dipoles (p_S).
+
+    If tan_s0_max is None (e.g. Pass 1 before tan_S0_fit), anchors tan_s0_max_eff
+    so that f_gap(nu_ref_khz) = f_gap_ref_fallback (default 0.60, matching Al-Sapp 0.585-0.635).
+    Returns (f_gap_arr, meta_dict).
+    """
+    nu_arr = np.asarray(nu, dtype=np.float64)
+    pwr_arr = np.asarray(power, dtype=np.float64)
+    ys_arr = np.asarray(y_S_ref, dtype=np.float64)
+
+    uniq_pos = np.sort(np.unique(nu_arr[nu_arr > 0.0]))
+    raw_tan_s0 = {}
+    meas_nus, meas_vals = [], []
+    for fnu in uniq_pos:
+        ff = float(fnu)
+        m_lo = np.isclose(nu_arr, ff) & (pwr_arr <= p_low_cut)
+        if np.any(m_lo):
+            val = max(float(np.median(ys_arr[m_lo])), 0.0)
+            raw_tan_s0[ff] = val
+            meas_nus.append(ff)
+            meas_vals.append(val)
+
+    tan_s0_emp = {}
+    if len(meas_nus) >= 2:
+        log_m_nu = np.log10(np.asarray(meas_nus, dtype=np.float64))
+        m_vals = np.asarray(meas_vals, dtype=np.float64)
+        for fnu in uniq_pos:
+            ff = float(fnu)
+            if ff in raw_tan_s0:
+                tan_s0_emp[ff] = raw_tan_s0[ff]
+            else:
+                tan_s0_emp[ff] = max(float(np.interp(np.log10(ff), log_m_nu, m_vals)), 0.0)
+    elif len(meas_nus) == 1:
+        for fnu in uniq_pos:
+            tan_s0_emp[float(fnu)] = meas_vals[0]
+    else:
+        for fnu in uniq_pos:
+            tan_s0_emp[float(fnu)] = 0.0
+
+    fnu_ref = None
+    if tan_s0_max is not None and float(tan_s0_max) > 1e-12:
+        denom = float(tan_s0_max)
+        norm_mode = "tan_S0_max"
+    elif len(uniq_pos) > 0:
+        nu_ref_target = float(nu_ref_khz) * 1e3
+        fnu_ref = float(uniq_pos[np.argmin(np.abs(uniq_pos - nu_ref_target))])
+        t0_ref = tan_s0_emp.get(fnu_ref, 0.0)
+        if t0_ref > 1e-12 and f_gap_ref_fallback > 0.0:
+            denom = t0_ref / float(f_gap_ref_fallback)
+            norm_mode = f"anchor_fallback({fnu_ref*1e-3:.1f}kHz->{f_gap_ref_fallback:g})"
+        else:
+            denom = 0.0
+            norm_mode = "unity_fallback"
+    else:
+        denom = 0.0
+        norm_mode = "unity_fallback"
+
+    f_gap_by_nu = {}
+    if denom > 1e-12:
+        for fnu in uniq_pos:
+            ff = float(fnu)
+            f_gap_by_nu[ff] = float(np.clip(tan_s0_emp[ff] / denom, 0.0, 1.0))
+    else:
+        for fnu in uniq_pos:
+            f_gap_by_nu[float(fnu)] = 1.0
+
+    f_gap_arr = np.zeros(len(nu_arr), dtype=np.float64)
+    for fnu in uniq_pos:
+        ff = float(fnu)
+        f_gap_arr[np.isclose(nu_arr, ff)] = f_gap_by_nu[ff]
+
+    meta = {
+        "mode": norm_mode,
+        "tan_s0_max_used": denom,
+        "fnu_ref": fnu_ref,
+        "tan_s0_emp": tan_s0_emp,
+        "f_gap_by_nu": f_gap_by_nu,
+    }
+    return np.ascontiguousarray(f_gap_arr, dtype=np.float64), meta
 
 
 # =====================================
@@ -317,6 +410,22 @@ def antideriv_E(Delta, Delta_0):
     return 0.5 * (Delta * E_val + (Delta_0 * Delta_0) * np.log((Delta + E_val) / max(Delta_0, 1e-30)))
 
 
+@njit(fastmath=True, inline="always")
+def L0_antideriv(x):
+    """
+    Exact, cancellation-free antiderivative of sqrt(x) / (x^2 + 1)^(3/4):
+      artanh(z) - arctan(z) = ln(r) + ln(1 + z) + 0.5*ln(1 + z^2) - arctan(z),
+    where r = sqrt(x^2 + 1) and z = sqrt(x / r). Accurate to ~1e-15 for all x >= 0.
+    """
+    if x <= 0.0:
+        return 0.0
+    if x > 1e7:
+        return np.log(x) + 0.2543226074424696  # 1.5*ln(2) - pi/4
+    r = np.sqrt(x * x + 1.0)
+    z = np.sqrt(x / r)
+    return np.log(r) + np.log(1.0 + z) + 0.5 * np.log(1.0 + z * z) - np.arctan(z)
+
+
 @njit(fastmath=True)
 def integrate_hyp_segment_cn(
     t_start, t_end, t_res_abs, Om_l, k1_l, v_eff, v_l, E0, Delta_0, y3_in, resolve_valley, step_scale
@@ -496,18 +605,20 @@ def eval_sep_pair_cn(u, Om_y, k1_ghz, v_eff, E0, NN_val, step_scale, clamp_valle
 @njit(fastmath=True)
 def eval_sep_pair_periodic_cn(
     u, Om_y, k1_ghz, v_eff, E0, T_half_ns, gamma_env_ghz, NN_val, step_scale, f_n, f_w,
-    env_outer_only=False,
+    env_outer_only=False, alpha_eff=0.0,
 ):
     """
     Exact affine-CN periodic steady-state evaluator for a periodic triangle-wave bias sweep
-    with half-period T_half_ns = 1e9 / (2 * nu) [ns] and optional inter-crossing environmental
-    relaxation/spectral-diffusion reset rate gamma_env_ghz [ns^-1].
+    with half-period T_half_ns = 1e9 / (2 * nu) [ns].
 
-    Averages over TLS asymmetry offset f in [0, 1], combining:
-      - 4-crossing bulk TLSs (both +/-De_res lie inside the sweep span dDelta = v_eff * T_half_ns)
-      - 2-crossing edge TLSs (only one resonance crossing lies inside the sweep span)
+    Supports two outer-excursion (E > E0) relaxation channels on top of exact STM 1-phonon decay:
+      1. Phenomenological constant rate gamma_env_ghz [ns^-1] (outer-only if env_outer_only=True)
+      2. Microscopic 3D swept-bath tau -> S cross-relaxation (alpha_eff = alpha_cross * f_gap(nu)):
+           R_out^swept = alpha_eff * (Delta_0 / sqrt(v_eff)) * [L0(De_max/Delta_0) - L0(De_res/Delta_0)]
+         strictly restricted to the high-energy outer excursion (E > E0).
 
-    Reduces identically to eval_sep_pair_cn (DblHyp, mode 2) as T_half_ns -> inf with gamma_env_ghz = 0.
+    Reduces identically to eval_sep_pair_cn (DblHyp, mode 2) as T_half_ns -> inf with
+    gamma_env_ghz = 0 and alpha_eff = 0.
     """
     s_u = np.sin(u)
     c_u = np.cos(u)
@@ -539,6 +650,11 @@ def eval_sep_pair_periodic_cn(
     pref_k1 = (2.0 * k1_l) / (E0 * max(v_eff, 1e-30))
     F_high = antideriv_E(De_high, Delta_0)
 
+    # Microscopic 3D swept-bath outer-excursion prefactor (dimensionless in rad/ns units)
+    pref_swept = (alpha_eff * Delta_0 / np.sqrt(max(v_eff, 1e-30))) if alpha_eff > 0.0 else 0.0
+    inv_D0 = 1.0 / max(Delta_0, 1e-30)
+    L0_res = L0_antideriv(De_res * inv_D0) if pref_swept > 0.0 else 0.0
+
     if gap_below > 3.0 * scale:
         W_low = min(W_high, 0.90 * gap_below)
         De_low = np.sqrt(max((E0 - W_low) ** 2 - Delta_0 * Delta_0, 1e-24))
@@ -556,7 +672,7 @@ def eval_sep_pair_periodic_cn(
             Om_l, k1_l, v_eff, v_l, E0, Delta_0, False, step_scale,
         )
 
-        # Valley relaxation across [-De_low, +De_low] (STM) + optional valley reset (0 when env_outer_only)
+        # Valley relaxation across [-De_low, +De_low] (STM; cross-relaxation is strictly outer E > E0)
         gamma_val_ghz = 0.0 if env_outer_only else gamma_env_ghz
         F_low = antideriv_E(De_low, Delta_0)
         R_val = pref_k1 * F_low + gamma_val_ghz * (2.0 * De_res * inv_v)
@@ -591,9 +707,14 @@ def eval_sep_pair_periodic_cn(
                 R_L = gamma_env_ghz * (2.0 * max(De_L - De_res, 0.0) * inv_v)
                 if De_L > De_high:
                     R_L += pref_k1 * max(antideriv_E(De_L, Delta_0) - F_high, 0.0)
+                if pref_swept > 0.0 and De_L > De_res:
+                    R_L += pref_swept * max(L0_antideriv(De_L * inv_D0) - L0_res, 0.0)
+
                 R_R = gamma_env_ghz * (2.0 * max(De_R - De_res, 0.0) * inv_v)
                 if De_R > De_high:
                     R_R += pref_k1 * max(antideriv_E(De_R, Delta_0) - F_high, 0.0)
+                if pref_swept > 0.0 and De_R > De_res:
+                    R_R += pref_swept * max(L0_antideriv(De_R * inv_D0) - L0_res, 0.0)
 
                 eL = np.exp(-min(R_L, 50.0))
                 eR = np.exp(-min(R_R, 50.0))
@@ -624,6 +745,8 @@ def eval_sep_pair_periodic_cn(
                 R_out = gamma_env_ghz * (2.0 * d_right * inv_v)
                 if De_max_r > De_high:
                     R_out += pref_k1 * max(antideriv_E(De_max_r, Delta_0) - F_high, 0.0)
+                if pref_swept > 0.0 and De_max_r > De_res:
+                    R_out += pref_swept * max(L0_antideriv(De_max_r * inv_D0) - L0_res, 0.0)
 
                 ein = np.exp(-min(R_in, 50.0))
                 eout = np.exp(-min(R_out, 50.0))
@@ -657,6 +780,8 @@ def eval_sep_pair_periodic_cn(
             R_out = gamma_env_ghz * (2.0 * d_right * inv_v)
             if De_max_r > De_high:
                 R_out += pref_k1 * max(antideriv_E(De_max_r, Delta_0) - F_high, 0.0)
+            if pref_swept > 0.0 and De_max_r > De_res:
+                R_out += pref_swept * max(L0_antideriv(De_max_r * inv_D0) - L0_res, 0.0)
 
             ein = np.exp(-min(R_in, 50.0))
             eout = np.exp(-min(R_out, 50.0))
@@ -692,9 +817,14 @@ def eval_sep_pair_periodic_cn(
         R_L = gamma_env_ghz * (2.0 * De_L * inv_v)
         if De_L > De_high:
             R_L += pref_k1 * max(antideriv_E(De_L, Delta_0) - F_high, 0.0)
+        if pref_swept > 0.0 and De_L > De_res:
+            R_L += pref_swept * max(L0_antideriv(De_L * inv_D0) - L0_res, 0.0)
+
         R_R = gamma_env_ghz * (2.0 * De_R * inv_v)
         if De_R > De_high:
             R_R += pref_k1 * max(antideriv_E(De_R, Delta_0) - F_high, 0.0)
+        if pref_swept > 0.0 and De_R > De_res:
+            R_R += pref_swept * max(L0_antideriv(De_R * inv_D0) - L0_res, 0.0)
 
         eL = np.exp(-min(R_L, 50.0))
         eR = np.exp(-min(R_R, 50.0))
@@ -825,7 +955,8 @@ def eval_grazing_cn(Delta_0, Om_y, k1_ghz, v_eff, E0, NN_val, step_scale, x_st, 
 
 @njit(fastmath=True)
 def eval_grazing_periodic_cn(
-    Delta_0, Om_y, k1_ghz, v_eff, E0, T_half_ns, gamma_env_ghz, NN_val, step_scale, x_st, w_st, f_n, f_w
+    Delta_0, Om_y, k1_ghz, v_eff, E0, T_half_ns, gamma_env_ghz, NN_val, step_scale, x_st, w_st, f_n, f_w,
+    alpha_eff=0.0,
 ):
     """Exact affine-CN periodic steady-state extension of eval_grazing_cn for Region 2."""
     Om_0 = Om_y * (Delta_0 / E0)
@@ -844,7 +975,8 @@ def eval_grazing_periodic_cn(
     De_high = np.sqrt(max(E_high * E_high - Delta_0 * Delta_0, 1e-24))
     t_end = De_high / v_eff
     t_start = -t_end
-    t_res_abs = np.sqrt(max(E0 * E0 - Delta_0 * Delta_0, 0.0)) / v_eff
+    De_res = np.sqrt(max(E0 * E0 - Delta_0 * Delta_0, 0.0))
+    t_res_abs = De_res / v_eff
 
     t_w_graz = np.sqrt(2.0 * E0 * scale) / v_eff
     if Delta_0 < E0:
@@ -920,6 +1052,10 @@ def eval_grazing_periodic_cn(
     pref_k1 = (2.0 * k1_0) / (E0 * max(v_eff, 1e-30))
     F_high = antideriv_E(De_high, Delta_0)
 
+    pref_swept = (alpha_eff * Delta_0 / np.sqrt(max(v_eff, 1e-30))) if alpha_eff > 0.0 else 0.0
+    inv_D0 = 1.0 / max(Delta_0, 1e-30)
+    L0_res = L0_antideriv(De_res * inv_D0) if pref_swept > 0.0 else 0.0
+
     acc = 0.0
     y_w_avg = 0.0
     n_f = len(f_n)
@@ -930,9 +1066,14 @@ def eval_grazing_periodic_cn(
         R_L = gamma_env_ghz * (2.0 * De_L * inv_v)
         if De_L > De_high:
             R_L += pref_k1 * max(antideriv_E(De_L, Delta_0) - F_high, 0.0)
+        if pref_swept > 0.0 and De_L > De_res:
+            R_L += pref_swept * max(L0_antideriv(De_L * inv_D0) - L0_res, 0.0)
+
         R_R = gamma_env_ghz * (2.0 * De_R * inv_v)
         if De_R > De_high:
             R_R += pref_k1 * max(antideriv_E(De_R, Delta_0) - F_high, 0.0)
+        if pref_swept > 0.0 and De_R > De_res:
+            R_R += pref_swept * max(L0_antideriv(De_R * inv_D0) - L0_res, 0.0)
 
         eL = np.exp(-min(R_L, 50.0))
         eR = np.exp(-min(R_R, 50.0))
@@ -1101,19 +1242,14 @@ def eval_unit_loss_curve_mode(
 
 
 @njit(fastmath=True, parallel=True)
-def eval_unit_loss_curve_periodic(
+def _eval_unit_loss_curve_periodic_kernel(
     p_val, k1_ghz, E0_rad_ns, Eb_arr, E_ac, nu_arr,
     x_u_base, w_u_base, x_g_base, w_g_base, f_n, f_w,
     y_w, y_n, nn_val, rabi_c, v_c,
     r_ac_nodes, r_dc_nodes, w_r_nodes,
-    gamma_env_ghz=0.0, step_scale=1.0, env_outer_only=False,
+    gamma_env_ghz, step_scale, env_outer_only, alpha_eff_arr,
 ):
-    """
-    Mode 4: Exact Affine-CN Periodic Oscillating-Sweep Steady State.
-    Models a periodic triangle wave of frequency nu_arr[i] (half-period T_half = 1 / (2*nu))
-    with exact intra-valley and outer-excursion relaxation plus optional inter-crossing
-    environmental reset rate gamma_env_ghz [GHz = ns^-1].
-    """
+    """Numba parallel Mode 4 kernel with concrete float64[:] alpha_eff_arr (single JIT signature)."""
     n_points = len(Eb_arr)
     total_loss = np.zeros(n_points)
     n_quad_u = len(x_u_base)
@@ -1128,6 +1264,7 @@ def eval_unit_loss_curve_periodic(
         v_base = v_c * p_val * Eb_arr[i]
         nu_i = nu_arr[i]
         T_half_ns = (0.5e9 / nu_i) if (nu_i > 0.0) else 1e30
+        alpha_eff_i = alpha_eff_arr[i]
 
         point_loss = 0.0
         active_w_sum = 0.0
@@ -1170,7 +1307,7 @@ def eval_unit_loss_curve_periodic(
                     val = eval_sep_pair_periodic_cn(
                         u, Om_y, k1_ghz, v_eff, E0_rad_ns,
                         T_half_ns, gamma_env_ghz, nn_val, step_scale, f_n, f_w,
-                        env_outer_only,
+                        env_outer_only, alpha_eff_i,
                     )
                     int_u += (val / np.sin(u)) * (half_u * w_u_base[ui])
 
@@ -1183,7 +1320,7 @@ def eval_unit_loss_curve_periodic(
                         val_eff = eval_grazing_periodic_cn(
                             D0, Om_y, k1_ghz, v_eff, E0_rad_ns,
                             T_half_ns, gamma_env_ghz, nn_val, step_scale,
-                            x_g_base, w_g_base, f_n, f_w,
+                            x_g_base, w_g_base, f_n, f_w, alpha_eff_i,
                         )
                         int_u += (val_eff / D0) * (half_d * w_g_base[gi])
 
@@ -1199,9 +1336,52 @@ def eval_unit_loss_curve_periodic(
     return total_loss
 
 
+def eval_unit_loss_curve_periodic(
+    p_val, k1_ghz, E0_rad_ns, Eb_arr, E_ac, nu_arr,
+    x_u_base, w_u_base, x_g_base, w_g_base, f_n, f_w,
+    y_w, y_n, nn_val, rabi_c, v_c,
+    r_ac_nodes, r_dc_nodes, w_r_nodes,
+    gamma_env_ghz=0.0, step_scale=1.0, env_outer_only=False,
+    alpha_cross=0.0, f_gap_arr=None,
+):
+    """
+    Mode 4: Exact Affine-CN Periodic Oscillating-Sweep Steady State.
+    Models a periodic triangle wave of frequency nu_arr[i] (half-period T_half = 1 / (2*nu))
+    with exact intra-valley and outer-excursion STM relaxation plus optional:
+      - gamma_env_ghz [GHz = ns^-1]: phenomenological constant reset rate
+      - alpha_cross (dimensionless) + f_gap_arr [N]: microscopic 3D swept-bath tau -> S
+        outer-excursion cross-relaxation R_out^swept = alpha_cross * f_gap(nu) * (Delta_0 / sqrt(v_eff)) * L0.
+    """
+    n_points = len(Eb_arr)
+    ac = float(alpha_cross)
+    if ac > 0.0:
+        if f_gap_arr is None:
+            alpha_eff_arr = np.full(n_points, ac, dtype=np.float64)
+        else:
+            fg = np.asarray(f_gap_arr, dtype=np.float64)
+            if len(fg) != n_points:
+                raise ValueError(f"f_gap_arr length ({len(fg)}) must match Eb_arr ({n_points}).")
+            alpha_eff_arr = np.ascontiguousarray(ac * fg, dtype=np.float64)
+    else:
+        alpha_eff_arr = np.zeros(n_points, dtype=np.float64)
+
+    return _eval_unit_loss_curve_periodic_kernel(
+        float(p_val), float(k1_ghz), float(E0_rad_ns),
+        np.ascontiguousarray(Eb_arr, dtype=np.float64),
+        np.ascontiguousarray(E_ac, dtype=np.float64),
+        np.ascontiguousarray(nu_arr, dtype=np.float64),
+        x_u_base, w_u_base, x_g_base, w_g_base, f_n, f_w,
+        y_w, y_n, float(nn_val), float(rabi_c), float(v_c),
+        r_ac_nodes, r_dc_nodes, w_r_nodes,
+        float(gamma_env_ghz), float(step_scale), bool(env_outer_only),
+        alpha_eff_arr,
+    )
+
+
 def compute_unit_loss_curve_periodic(
     p_val, k1_ghz, E0_rad_ns, Eb_arr, E_ac, nu_arr, quad, spatial,
     nn_val=100.0, gamma_env_ghz=0.0, step_scale=1.0, env_outer_only=False,
+    alpha_cross=0.0, f_gap_arr=None,
 ):
     """High-level entry point for Mode 4 (Exact Affine-CN Periodic Oscillating-Sweep)."""
     return eval_unit_loss_curve_periodic(
@@ -1225,9 +1405,11 @@ def compute_unit_loss_curve_periodic(
         spatial["r_ac"],
         spatial["r_dc"],
         spatial["w_r"],
-        float(gamma_env_ghz),
-        float(step_scale),
-        bool(env_outer_only),
+        gamma_env_ghz=float(gamma_env_ghz),
+        step_scale=float(step_scale),
+        env_outer_only=bool(env_outer_only),
+        alpha_cross=float(alpha_cross),
+        f_gap_arr=f_gap_arr,
     )
 
 
@@ -1235,6 +1417,7 @@ def compute_unit_loss_curve(
     p_val, k1_ghz, E0_rad_ns, Eb_arr, E_ac, quad, spatial,
     nn_val=20.0, step_scale=1.0, clamp_valley=False,
     periodic=False, nu_arr=None, gamma_env_ghz=0.0, env_outer_only=False,
+    alpha_cross=0.0, f_gap_arr=None,
 ):
     """
     Production entry point for all grid and compute scripts.
@@ -1247,7 +1430,7 @@ def compute_unit_loss_curve(
         return compute_unit_loss_curve_periodic(
             p_val, k1_ghz, E0_rad_ns, Eb_arr, E_ac, nu_arr, quad, spatial,
             nn_val=nn_val, gamma_env_ghz=gamma_env_ghz, step_scale=step_scale,
-            env_outer_only=env_outer_only,
+            env_outer_only=env_outer_only, alpha_cross=alpha_cross, f_gap_arr=f_gap_arr,
         )
 
     mode = 3 if clamp_valley else 2

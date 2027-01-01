@@ -40,6 +40,8 @@ fi
 LOG_SUFFIX=""
 if [ -n "${BENCH_TAG:-}" ]; then
     LOG_SUFFIX="_${BENCH_TAG}"
+elif [ -n "${ALPHA_CROSS:-}" ]; then
+    LOG_SUFFIX="_micro3d"
 elif [ "${HAS_SCALING}" = "1" ]; then
     if [ "${OUTER_ONLY:-0}" = "1" ]; then
         LOG_SUFFIX="_scaling_outer"
@@ -81,6 +83,12 @@ if [ "${SKIP_CLAMP:-0}" = "1" ]; then
 fi
 if [ "${REUSE_BASELINES:-0}" = "1" ]; then
     EXTRA_ARGS+=(--reuse-baselines)
+fi
+if [ -n "${ALPHA_CROSS:-}" ]; then
+    EXTRA_ARGS+=(--alpha-cross "${ALPHA_CROSS}")
+fi
+if [ -n "${TAN_S0_MAX_PPM:-}" ]; then
+    EXTRA_ARGS+=(--tan-s0-max-ppm "${TAN_S0_MAX_PPM}")
 fi
 if [ -n "${BENCH_TAG:-}" ]; then
     EXTRA_ARGS+=(--tag "${BENCH_TAG}")

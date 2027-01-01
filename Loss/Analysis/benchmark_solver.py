@@ -20,6 +20,7 @@ from bloch_solver import (
     RABI_COEFF,
     V_COEFF,
     build_quadrature,
+    compute_empirical_f_gap,
     eval_unit_loss_curve_mode,
     eval_unit_loss_curve_periodic,
     load_spatial_nodes,
@@ -44,6 +45,7 @@ ENV_MODEL_DEFS = {
     "swept2d":       {"nu_exp": 2.0 / 3.0, "use_gap": True,  "order": 2, "short": "2D",    "outer_short": "2D",     "desc": "2D swept+gap (nu^-1/3)"},
     "swept3d_nogap": {"nu_exp": 0.5,       "use_gap": False, "order": 3, "short": "3Dng",  "outer_short": "3Dng",   "desc": "3D swept no-gap (nu^-1/2)"},
     "swept2d_nogap": {"nu_exp": 2.0 / 3.0, "use_gap": False, "order": 4, "short": "2Dng",  "outer_short": "2Dng",   "desc": "2D swept no-gap (nu^-1/3)"},
+    "micro3d":       {"nu_exp": 0.5,       "use_gap": True,  "order": 5, "short": "u3D",   "outer_short": "u3D",    "desc": "Micro-3D swept+gap"},
 }
 
 ENV_MODEL_ALIASES = {
@@ -83,6 +85,25 @@ def parse_gamma_list(raw_items):
     return sorted({round(v, 8) for v in out})
 
 
+def format_alpha_key(a_val: float) -> str:
+    """Deterministic CSV column suffix for alpha_cross, e.g. 0.0038 -> 'a0p0038'."""
+    s = f"{a_val:.6g}".replace(".", "p").replace("-", "m")
+    return f"a{s}"
+
+
+def parse_alpha_list(raw_items):
+    """Parses CLI --alpha-cross tokens (supports spaces, commas, '+', or ':')."""
+    out = []
+    for item in raw_items:
+        for tok in re.split(r"[,+:\s]+", str(item).strip()):
+            if tok:
+                val = float(tok)
+                if val <= 0.0:
+                    raise ValueError(f"alpha_cross must be > 0, got {val}")
+                out.append(val)
+    return sorted({round(v, 10) for v in out})
+
+
 def parse_env_models(raw_items, no_gap_mod: bool = False):
     """Parses CLI --env-models tokens (supports spaces, commas, '+', or ':')."""
     models = []
@@ -101,11 +122,13 @@ def parse_env_models(raw_items, no_gap_mod: bool = False):
     return models if models else ["const"]
 
 
-def resolve_file_suffix(env_models, outer_only: bool, tag: str | None) -> str:
+def resolve_file_suffix(env_models, outer_only: bool, tag: str | None, has_micro: bool = False) -> str:
     """Determines CSV/plot filename suffix without clobbering existing _outer benchmarks."""
     if tag:
         clean = re.sub(r"[^A-Za-z0-9_\-]+", "_", tag.strip()).strip("_")
         return f"_{clean}" if clean else ""
+    if has_micro:
+        return "_micro3d"
     has_scaling = any(m != "const" for m in env_models)
     if has_scaling:
         return "_scaling_outer" if outer_only else "_scaling"
@@ -162,6 +185,25 @@ def parse_args():
         "--no-gap-mod",
         action="store_true",
         help="Disable dynamic soft-gap modulation f_gap(nu)/f_gap(nu_ref) on swept3d/swept2d models.",
+    )
+    p.add_argument(
+        "--alpha-cross",
+        type=str,
+        nargs="+",
+        default=[],
+        help=(
+            "Dimensionless microscopic 3D swept-bath prefactors alpha_cross to evaluate directly "
+            "inside bloch_solver.py Mode 4 (e.g. 0.0019+0.0038+0.0057)."
+        ),
+    )
+    p.add_argument(
+        "--tan-s0-max-ppm",
+        type=float,
+        default=None,
+        help=(
+            "Optional plateau tan_S0_max [ppm] for normalizing f_gap(nu) = tan_S0(nu)/tan_S0_max "
+            "in --alpha-cross runs (auto-loads tan_S0_results from Params/<Mat>.toml or anchors 432.9 kHz -> 0.60)."
+        ),
     )
     p.add_argument(
         "--skip-clamp",
@@ -408,21 +450,27 @@ def detect_periodic_columns(df_res):
                 rem = rem[len(mname) + 1:]
                 break
 
-        g_str = rem[1:].replace("p", ".").replace("m", "-") if rem.startswith("g") else rem
+        is_alpha = rem.startswith("a")
+        val_str = rem[1:].replace("p", ".").replace("m", "-") if (rem.startswith("g") or is_alpha) else rem
         try:
-            g_mhz = float(g_str)
+            g_mhz = float(val_str)
         except ValueError:
             g_mhz = 0.0
 
         mdef = ENV_MODEL_DEFS[model]
         pfx = mdef["outer_short"] if is_outer else mdef["short"]
-        short_label = f"{pfx}({g_mhz:g}M)"
 
-        if model == "const":
+        if model == "micro3d" or is_alpha:
+            short_label = f"{pfx}({g_mhz:.4g})"
+            plot_label = rf"Micro-3D ($\alpha_{{\mathrm{{cross}}}}={g_mhz:.4g}$)"
+            table_tag = f"  [u3D a={g_mhz:.3g}-Dbl]"
+        elif model == "const":
+            short_label = f"{pfx}({g_mhz:g}M)"
             scope_lbl = " outer" if (is_outer and g_mhz > 0.0) else ""
             plot_label = rf"Per{scope_lbl} ($\Gamma_{{\mathrm{{env}}}}={g_mhz:g}$ MHz)"
             table_tag = f"  [pOut g={g_mhz:g}-Dbl]" if is_outer else f"  [per g={g_mhz:g}-Dbl]"
         else:
+            short_label = f"{pfx}({g_mhz:g}M)"
             plot_label = rf"{mdef['desc']} ($\Gamma_{{\mathrm{{ref}}}}={g_mhz:g}$ MHz)"
             table_tag = f"  [{pfx} g={g_mhz:g}-Dbl]"
 
@@ -439,7 +487,7 @@ def detect_periodic_columns(df_res):
             "table_tag": table_tag,
         })
 
-    return sorted(specs, key=lambda x: (x["g_mhz"], x["order"], x["is_outer"]))
+    return sorted(specs, key=lambda x: (1 if x["model"] == "micro3d" else 0, x["g_mhz"], x["order"], x["is_outer"]))
 
 
 def print_power_tables(df_res, tiers, v_bias, sweep_cut, has_clamp, periodic_specs):
@@ -867,6 +915,7 @@ def generate_tiered_plots(
             "swept2d": "-.",
             "swept3d_nogap": ":",
             "swept2d_nogap": (0, (3, 1, 1, 1)),
+            "micro3d": "-",
         }
         model_mk = {
             "const": "D",
@@ -874,6 +923,7 @@ def generate_tiered_plots(
             "swept2d": "P",
             "swept3d_nogap": "v",
             "swept2d_nogap": "*",
+            "micro3d": "h",
         }
 
         for idx, sp in enumerate(periodic_specs):
@@ -999,7 +1049,8 @@ def main():
     E0_rad_ns = 2.0 * np.pi * f0_ghz
 
     env_models = parse_env_models(args.env_models, no_gap_mod=args.no_gap_mod)
-    file_suffix = resolve_file_suffix(env_models, args.outer_only, args.tag)
+    alpha_list = [] if args.skip_periodic else parse_alpha_list(args.alpha_cross)
+    file_suffix = resolve_file_suffix(env_models, args.outer_only, args.tag, has_micro=len(alpha_list) > 0)
 
     tau_fit = get_fitted_stage_params("tau_results", volt=param_source, pass_num=cfg["pass_num"])
     p_tau_D = float(tau_fit["p_tau_D"])
@@ -1119,6 +1170,11 @@ def main():
                     lbl = f"Periodic CN [{ENV_MODEL_DEFS[model]['desc']}] (g_ref={g_mhz:g} MHz)"
                 periodic_runs.append((f"periodic_{rk}", model, g_mhz, is_out, lbl))
 
+        for a_val in alpha_list:
+            atag = format_alpha_key(a_val)
+            lbl = f"Periodic CN [Micro-3D swept+gap] (alpha={a_val:.5g})"
+            periodic_runs.append((f"periodic_out_micro3d_{atag}", "micro3d", a_val, True, lbl))
+
         def run_mode03_slice(m_id, sc, eb_s, eac_s):
             return eval_unit_loss_curve_mode(
                 m_id, p_tau_D, g1_ghz, E0_rad_ns, eb_s, eac_s,
@@ -1129,7 +1185,7 @@ def main():
                 step_scale=sc,
             )
 
-        def run_mode4_slice(g_env_mhz, is_out, eb_s, eac_s, nu_s):
+        def run_mode4_slice(g_env_mhz, is_out, eb_s, eac_s, nu_s, alpha_c=0.0, f_gap_s=None):
             return eval_unit_loss_curve_periodic(
                 p_tau_D, g1_ghz, E0_rad_ns, eb_s, eac_s, nu_s,
                 quad["x_u_base"], quad["w_u_base"], quad["x_g_base"], quad["w_g_base"],
@@ -1139,6 +1195,8 @@ def main():
                 gamma_env_ghz=float(g_env_mhz) * 1e-3,
                 step_scale=1.0,
                 env_outer_only=is_out,
+                alpha_cross=float(alpha_c),
+                f_gap_arr=f_gap_s,
             )
 
         print("\n--- JIT WARM-UP (1 point per unique kernel) ---", flush=True)
@@ -1194,6 +1252,44 @@ def main():
         )
         print_gap_and_rate_schedule(uniq_nu, fnu_ref, tan_s0_emp, gap_ratio, env_models, gamma_list)
 
+        # Build physical f_gap(nu) = tan_S0(nu) / tan_S0_max in [0, 1] for microscopic alpha_cross runs
+        f_gap_micro = None
+        if alpha_list:
+            tan_s0_max_use = (args.tan_s0_max_ppm * 1e-6) if args.tan_s0_max_ppm is not None else None
+            if tan_s0_max_use is None:
+                cur_p = int(cfg["pass_num"])
+                for p_try in [cur_p] + ([cur_p - 1] if cur_p > 1 else []):
+                    try:
+                        ts_fit = get_fitted_stage_params("tan_S0_results", volt=volt_tag, pass_num=p_try)
+                    except Exception:
+                        continue
+                    for k in ("log10_tan_S0_max", "log10_A"):
+                        if k in ts_fit and np.isfinite(float(ts_fit[k])):
+                            tan_s0_max_use = 10.0 ** float(ts_fit[k])
+                            break
+                    if tan_s0_max_use is None:
+                        for k in ("tan_S0_max", "A"):
+                            if k in ts_fit and float(ts_fit[k]) > 0.0:
+                                vv = float(ts_fit[k])
+                                tan_s0_max_use = vv if vv < 1e-2 else (vv * 1e-6)
+                                break
+                    if tan_s0_max_use is not None:
+                        break
+            if args.no_gap_mod:
+                f_gap_micro = np.ones(n_pts, dtype=np.float64)
+                print("\n[MICRO-3D] Using flat f_gap(nu) = 1.0 (--no-gap-mod).", flush=True)
+            else:
+                f_gap_micro, micro_meta = compute_empirical_f_gap(
+                    nu, power, y_S_dbl_for_gap,
+                    tan_s0_max=tan_s0_max_use, nu_ref_khz=args.nu_ref_khz,
+                )
+                print(
+                    f"\n[MICRO-3D] f_gap mode={micro_meta['mode']} | "
+                    f"tan_S0_max={micro_meta['tan_s0_max_used']*1e6:.2f} ppm | "
+                    f"f_gap range=[{float(np.min(f_gap_micro)):.3f}, {float(np.max(f_gap_micro)):.3f}]",
+                    flush=True,
+                )
+
         if periodic_runs:
             print("\n--- RUNNING PERIODIC SOLVERS (MODE 4) ---", flush=True)
             for key, model, g_mhz, is_out, label in periodic_runs:
@@ -1213,6 +1309,23 @@ def main():
                         if a == b:
                             continue
                         out_arr[a:b] = run_mode4_slice(g_mhz, is_out, Eb[a:b], E_ac[a:b], nu[a:b])
+                        elapsed = time.perf_counter() - t0
+                        eta = elapsed * (n_pts - b) / max(b, 1)
+                        print(
+                            f"  Chunk {c_idx + 1:2d}/{n_chunks} | {b:4d}/{n_pts} pts ({100.0 * b / n_pts:5.1f}%) | "
+                            f"Elapsed: {elapsed:6.1f} s | ETA: {eta:6.1f} s",
+                            flush=True,
+                        )
+                elif model == "micro3d":
+                    print(f"\n[START] {label} ({n_pts} pts in {n_chunks} chunks)...", flush=True)
+                    for c_idx in range(n_chunks):
+                        a, b = int(chunk_edges[c_idx]), int(chunk_edges[c_idx + 1])
+                        if a == b:
+                            continue
+                        out_arr[a:b] = run_mode4_slice(
+                            0.0, True, Eb[a:b], E_ac[a:b], nu[a:b],
+                            alpha_c=g_mhz, f_gap_s=f_gap_micro[a:b],
+                        )
                         elapsed = time.perf_counter() - t0
                         eta = elapsed * (n_pts - b) / max(b, 1)
                         print(
