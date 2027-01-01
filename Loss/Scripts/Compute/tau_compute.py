@@ -1,3 +1,4 @@
+import os
 import sys
 import time
 from pathlib import Path
@@ -20,6 +21,15 @@ from bloch_solver import (
 )
 from project_config import get_fitted_stage_params, get_paths, snapshot_config
 
+
+def _parse_bool(val, default=False):
+    if val is None:
+        return bool(default)
+    if isinstance(val, bool):
+        return val
+    return str(val).strip().lower() in ("1", "true", "yes", "on")
+
+
 cfg = get_paths()
 
 IS_JOINT = cfg["is_joint"]
@@ -28,11 +38,24 @@ COMP_DIR = cfg["comp_dir"]
 OUTPUT_FILE = cfg["processed_csv"]
 SPATIAL_MODE = cfg["spatial_mode"]
 
-# Solver config
+# Solver config (config.toml [solver] defaults with optional qsub -v env overrides)
 slv_cfg = cfg["solver"]
 NN = float(slv_cfg["nn_cutoff"])
 N_QUAD = int(slv_cfg["n_quad"])
 N_GRAZ = int(slv_cfg.get("n_graz", 16))
+N_POS = int(slv_cfg.get("n_pos", 16))
+
+TAU_PERIODIC = _parse_bool(
+    os.environ.get("TAU_PERIODIC", slv_cfg.get("tau_periodic", True)),
+    default=True,
+)
+TAU_GAMMA_ENV_MHZ = float(
+    os.environ.get("TAU_GAMMA_ENV_MHZ", slv_cfg.get("tau_gamma_env_MHz", 0.30))
+)
+TAU_ENV_OUTER_ONLY = _parse_bool(
+    os.environ.get("TAU_ENV_OUTER_ONLY", slv_cfg.get("tau_env_outer_only", True)),
+    default=True,
+)
 
 F0_GHZ = resolve_f0_ghz(cfg)
 E0_RAD_NS = 2.0 * np.pi * F0_GHZ
@@ -40,12 +63,12 @@ E0_RAD_NS = 2.0 * np.pi * F0_GHZ
 # =====================================
 # 2. QUADRATURE, SPATIAL NODES & FITTED PARAMS
 # =====================================
-QUAD = build_quadrature(N_QUAD, n_graz=N_GRAZ)
+QUAD = build_quadrature(N_QUAD, n_graz=N_GRAZ, n_pos=N_POS)
 SPATIAL = load_spatial_nodes(cfg)
 E_mean = SPATIAL["E_mean"]
 E_vac = SPATIAL["E_vac"]
 
-# Pulls [tau_results.<mat>.<res>.Joint_3V_5V] in joint mode or [....5V] in single mode
+# Pulls [<res>.<route>.<Pass_p>.tau] from Params/<Material>.toml
 tau_fit = get_fitted_stage_params("tau_results")
 P_TAU_D = float(tau_fit["p_tau_D"])
 G1_GHZ = 10.0 ** (float(tau_fit["log10_G1_MHz"]) - 3.0)
@@ -99,13 +122,19 @@ if __name__ == "__main__":
 
     route_prefix = "HYBRID" if cfg["is_hybrid"] else ("JOINT" if IS_JOINT else "SINGLE")
     mode_label = f"{route_prefix} ({', '.join(TARGET_VOLTAGES)}) | {cfg['pass_tag']}"
+    if TAU_PERIODIC:
+        scope_str = "Outer-Only" if TAU_ENV_OUTER_ONLY else "Full-Cycle"
+        solver_label = f"Periodic CN [{scope_str}, g_env={TAU_GAMMA_ENV_MHZ:g} MHz]"
+    else:
+        solver_label = "Domain-Split DblHyp CN"
+
     print(
-        f"--- STARTING TAU COMPUTE [{mode_label}] ({SPATIAL_MODE} | Domain-Split DblHyp CN) ---",
+        f"--- STARTING TAU COMPUTE [{mode_label}] ({SPATIAL_MODE} | {solver_label}) ---",
         flush=True,
     )
     print(
         f"Parameters: p_tau={P_TAU_D:.4f} D, G1={G1_GHZ*1e3:.4f} MHz, tan0={TAN0:.4e} | "
-        f"f0={F0_GHZ:.6f} GHz | N_quad={N_QUAD} (+{N_GRAZ} grazing)",
+        f"f0={F0_GHZ:.6f} GHz | N_quad={N_QUAD} (+{N_GRAZ} grazing, +{N_POS} pos)",
         flush=True,
     )
 
@@ -118,7 +147,8 @@ if __name__ == "__main__":
 
         eb_v, loss_v, eac_v, nph_v, nu_v, drive_v = load_loss_data(v_cfg["clean_csv"], v_bias)
 
-        unit_loss = compute_unit_loss_curve(
+        # Reference single-ramp DblHyp curve (always computed; anchors intra-valley y_tau_mem cleanly)
+        unit_loss_dbl = compute_unit_loss_curve(
             P_TAU_D,
             G1_GHZ,
             E0_RAD_NS,
@@ -128,6 +158,24 @@ if __name__ == "__main__":
             SPATIAL,
             nn_val=NN,
         )
+
+        if TAU_PERIODIC:
+            unit_loss = compute_unit_loss_curve(
+                P_TAU_D,
+                G1_GHZ,
+                E0_RAD_NS,
+                eb_v,
+                eac_v,
+                QUAD,
+                SPATIAL,
+                nn_val=NN,
+                periodic=True,
+                nu_arr=nu_v,
+                gamma_env_ghz=TAU_GAMMA_ENV_MHZ * 1e-3,
+                env_outer_only=TAU_ENV_OUTER_ONLY,
+            )
+        else:
+            unit_loss = unit_loss_dbl
 
         unit_loss_pure = eval_unit_loss_curve_mode(
             1,
@@ -157,8 +205,13 @@ if __name__ == "__main__":
         )
 
         tau_loss = TAN0 * unit_loss
+        tau_loss_dbl = TAN0 * unit_loss_dbl
         tau_loss_pure = TAN0 * unit_loss_pure
-        y_tau_mem = np.abs(tau_loss_pure - tau_loss)
+
+        # Keep y_tau_mem anchored to intra-valley memory (|PureCN - DblHyp|) so S_fit's
+        # mem_frac_max filter masks the Mid valley trough without rejecting high-nu periodic points.
+        y_tau_mem = np.abs(tau_loss_pure - tau_loss_dbl)
+        y_tau_per_shift = np.abs(tau_loss_dbl - tau_loss)
         s_loss = loss_v - (tan_bg_v + tau_loss)
 
         df_v = pd.DataFrame({
@@ -168,8 +221,10 @@ if __name__ == "__main__":
             "dE_dt": eb_v,
             "y_exp": loss_v,
             "y_tau": tau_loss,
+            "y_tau_dbl": tau_loss_dbl,
             "y_tau_pure": tau_loss_pure,
             "y_tau_mem": y_tau_mem,
+            "y_tau_per_shift": y_tau_per_shift,
             "y_S": s_loss,
             "V_bias": np.full(len(loss_v), v_bias, dtype=np.float64),
             "voltage": v_str,
@@ -181,7 +236,15 @@ if __name__ == "__main__":
             df_v.to_csv(per_v_path, index=False)
             print(
                 f"  [{v_str}] N={len(df_v)} | tan_bg={tan_bg_v:.4e} | "
+                f"max_per_shift={float(np.max(y_tau_per_shift))*1e6:.3f} ppm | "
                 f"{time.time() - t_v0:.2f} s | Saved slice to {per_v_path.name}",
+                flush=True,
+            )
+        else:
+            print(
+                f"  [{v_str}] N={len(df_v)} | tan_bg={tan_bg_v:.4e} | "
+                f"max_per_shift={float(np.max(y_tau_per_shift))*1e6:.3f} ppm | "
+                f"{time.time() - t_v0:.2f} s",
                 flush=True,
             )
 
