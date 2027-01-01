@@ -1,0 +1,696 @@
+\documentclass[a4paper]{article} % remove [a4paper] if you prefer US Letter
+\usepackage{graphicx} % Required for inserting images
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{physics}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage[table]{xcolor}
+\usepackage{cancel}
+\usepackage{needspace}
+\geometry{
+	left=2cm,
+	right=2cm,
+	bottom=3cm
+}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.80}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.75}
+
+\usepackage[
+backend=biber,
+style=numeric,
+sorting=none
+]{biblatex}
+
+\addbibresource{references.bib}
+\DeclareUnicodeCharacter{2212}{-}
+\DeclareUnicodeCharacter{2223}{|}
+\newcommand{\sgn}[1]{\operatorname{sgn}\pqty{#1}}
+\newcommand{\artanh}[1]{\operatorname{artanh}\pqty{#1}}
+\newcommand{\arsinh}[1]{\operatorname{arsinh}\pqty{#1}}
+
+\title{Periodic-Sweep Induced $\tau\to S$ Relaxation}
+\author{Roy-Israel Prishkulnik}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\part{Motivation, Context \& Subspace Separation}
+In the \texttt{Al-Sapp} CPW resonators (6427~MHz, $T_{1,\mathrm{min}}^\tau = 28.3~\mu\mathrm{s}$; 6789~MHz, $T_{1,\mathrm{min}}^\tau = 6.26~\mu\mathrm{s}$), a periodic triangle-wave bias voltage $V(t)$ of peak-to-peak amplitude $V_\mathrm{bias}$ and frequency $\nu$ sweeps the asymmetry energy of each TLS linearly during every half-period $T_\mathrm{half} = \flatfrac{1}{(2\nu)}$~\cite{burin2024,burin2013,khalil2014,yu2022}:
+\begin{equation}\label{eq:sweep}
+    \Delta(t) = \Delta(0) \pm 2 p E_b(t) \cos\theta, \quad E(t) = \sqrt{(\Delta(t))^2 + \Delta_0^2}.
+\end{equation}
+During one half-period, a resonant $\tau$-TLS ($\Delta_{0,\tau} < E_0 \equiv \hbar\omega_0$) traverses two distinct energy domains:
+\begin{enumerate}
+    \item \textbf{The low-energy valley ($E(t) < E_0 \approx 0.31\text{--}0.33\,k_B\mathrm{K}$):} Between the descending crossing ($-t_\mathrm{res}$) and the ascending crossing ($+t_\mathrm{res}$), $\Delta_\tau(t)$ passes through zero (flipping which well is lower). In equilibrium, the $S$-TLS density of states $\rho_S^{\mathrm{eq}}(E)$ is suppressed by $\sim 10^{-3}\text{--}10^{-6}$ by the Efros--Shklovskii strain gap~\cite{efros1975}.
+    \item \textbf{The high-energy outer excursions ($E(t) > E_0$):} Between $+t_\mathrm{res}$ and the bias turning point $\Delta_\mathrm{max}$ (and back), the bias field drives $E_\tau(t)$ up to $1\text{--}20\,k_B\mathrm{K}$---climbing above the Efros--Shklovskii gap edge, where fast-relaxing $S$-TLSs ($\Gamma_{1,\mathrm{max}}^S \sim 0.75\text{--}1.15~\mathrm{GHz}$) are abundant in equilibrium even at $T = 10~\mathrm{mK}$.
+\end{enumerate}
+
+\section{Why Pure STM $T_1(t)$ Alone Fails at High $\nu$}
+In the current solver, the exact Standard Tunneling Model (STM) 1-phonon relaxation time dependence~\cite{phillips1987} is already included at every Crank--Nicolson step and in every inter-crossing analytic integral:
+\begin{equation}
+    \Gamma_1^\mathrm{STM}(t) = \Gamma_{1,\mathrm{max}}(E(t)) \pqty{\frac{\Delta_0}{E(t)}}^2 = \Gamma_{1,\mathrm{max}}(E_0) \sin[2](u_\tau) \frac{E(t)}{E_0} \coth(\frac{E(t)}{2k_B T}),\quad \sin(u_\tau) \equiv \frac{\Delta_{0,\tau}}{E_0}.
+\end{equation}
+At $T = 10~\mathrm{mK}$, $2k_B T/h = 0.417~\mathrm{GHz} \ll f_0 \approx 6.5~\mathrm{GHz}$, so $\coth(\flatfrac{E}{(2k_B T)}) = 1.0$ for all $E \ge E_0$. Thus $\Gamma_1^\mathrm{STM}(t) = \Gamma_{1,l}\,(E(t)/E_0)$ (with $\Gamma_{1,l} \equiv \Gamma_{1,\mathrm{max}}(E_0)\sin[2](u_\tau)$) is exact.
+
+Integrating $\Gamma_1^\mathrm{STM}(t)$ over the outer excursion gives $R_\mathrm{out}^\mathrm{STM} \propto \sin[2](u_\tau) \cdot (V_\mathrm{bias} r_\mathrm{dc}/\nu)$. At $\nu = 432.9~\mathrm{kHz}$ ($T_\mathrm{half} = 1.16~\mu\mathrm{s}$), pure STM periodic cycling stalls for small $\sin(u_\tau)$ and bulk-$r_\mathrm{dc}$ TLSs ($R_\mathrm{out}^\mathrm{STM} \sim 0.02\text{--}0.06 \ll 1$), over-saturating $\tau$-TLSs and producing two unphysical artifacts in the data:
+\begin{itemize}
+    \item A non-monotonic shelf in recovered $y_S/\tan\delta_{S,0}$ on 6427~MHz (3V) at 432.9~kHz and 1~MHz.
+    \item Unphysical $\text{3V} > \text{5V}$ inversions at $-21$ to $-11~\mathrm{dBm}$ on both resonators.
+\end{itemize}
+
+Conversely, pure dephasing ($\Gamma_\phi > 0$ in $\Gamma_2 = \frac{1}{2} \Gamma_1 + \Gamma_\phi$) cannot relax the population $y_3$ off-resonance and has $< 1.6\%$ effect at 432.9~kHz ($\xi \ll 1$), while destroying adiabatic inversion in the 15.2~kHz valley ($\xi \gg 1$), where $\xi$ is the dimensionless microwave Landau--Zener parameter~\cite{burin2013,yu2022}. The data therefore require a \textbf{high-energy ($E > E_0$) $T_1$ population relaxation channel.}
+
+\section{Conceptual Separation from Efros--Shklovskii Stability}
+The same four-state $\tau$--$S$ pair hosts two distinct physical processes that operate in \textbf{separate subspaces} and \textbf{opposite energy regimes}:
+
+\begin{table}[!htbp]
+    \centering
+    \small
+    \caption{Conceptual separation between Efros--Shklovskii stability (ESSC) and swept-bath $\tau \to S$ cross-relaxation.}
+    \label{tab:essc_vs_cross}
+    \setlength{\tabcolsep}{6pt}
+    \setlength{\aboverulesep}{0pt}
+    \setlength{\belowrulesep}{0pt}
+    \setlength{\extrarowheight}{1.5pt}
+    \renewcommand{\arraystretch}{1.22}
+    \rowcolors{2}{gray!8}{white}
+    \begin{tabular}{l >{\raggedright\arraybackslash}p{5.7cm} >{\raggedright\arraybackslash}p{5.7cm}}
+    \toprule
+    \rowcolor{gray!16}
+    \textbf{Feature} & \textbf{Efros--Shklovskii Stability Criterion (ESSC)} & \textbf{Swept-Bath $\boldsymbol{\tau \to S}$ Cross-Relaxation} \\
+    \midrule
+    \textbf{Active pair subspace} &
+    Zero vs.\ two excitations: $\{\ket{g_\tau, g_S},\; \ket{e_\tau, e_S}\}$ &
+    Single excitation (mixed pair): $\{\ket{e_\tau, g_S},\; \ket{g_\tau, e_S}\}$ \\
+    \textbf{Physical process} &
+    Joint \textbf{double flip} lowering energy below the uncoupled ground state &
+    Resonant \textbf{flip-flop} energy transfer ($\tau \to S$) followed by fast $S$-TLS phonon decay \\
+    \textbf{Condition} &
+    $E_\tau + E_S - 2 u_{\tau S}/R^3 < 0$ (low energy, strong pair interaction) &
+    $E_\tau(t) = E_S(t) \gg u_{\tau S}/R^3$ (high energy, weak pair interaction) \\
+    \textbf{Driving term of $H_{\text{int}}$} &
+    Longitudinal ($\tilde\sigma_z^{(\tau)}\tilde\sigma_z^{(S)}$) static shift &
+    Transverse ($\tilde\sigma_x^{(\tau)}\tilde\sigma_x^{(S)}$) off-diagonal coupling $V_{\text{off}}(R)$ \\
+    \textbf{Rate-limiting timescale} &
+    Slow $T_1^\tau$: in Yu et al.\ Eq.~(6), fast $\tau$-TLSs ($\Gamma_1^\tau \gg \nu$, $e^{-\Gamma_1^\tau/(2\nu)} \to 0$) \textbf{reform} the equilibrium gap, whereas slow $\tau$-TLSs ($\Gamma_1^\tau \lesssim \nu$, $e^{-\Gamma_1^\tau/(2\nu)} \to 1$) \textbf{fail to reform} it, dynamically un-gapping $\rho_S(E, \nu)$ &
+    Fast $\Gamma_1^S$ + crossing probability: the microwave-excited $\tau$-TLS offloads its quantum resonantly onto a ground-state $S$-TLS, bypassing $T_1^\tau$ via $\ket{e_\tau, g_S} \xrightarrow{V_{\text{off}}} \ket{g_\tau, e_S} \xrightarrow{\Gamma_1^S} \ket{g_\tau, g_S}$ \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{description}
+    \item[Why subspace separation remains in the outer excursion:] At $E = 5E_0 \approx 1.54~\mathrm{K}$ (6427~MHz, 3V; 432.9~kHz), the bare interaction at the critical transfer radius $R_*$ is $2u_{\tau S}/R_*^3 \approx 0.09\text{--}0.26~\mathrm{K}$ (for $\lambda = 0$) versus $2E = 3.08~\mathrm{K}$. Because $u_{\tau S}/R^3 \ll E$, the pair is strictly ESSC-stable, and the three energy manifolds---$\ket{g_\tau,g_S}$ (at $0$), $\{\ket{e_\tau,g_S}, \; \ket{g_\tau,e_S}\}$ (at $E$), and $\ket{e_\tau,e_S}$ (at $\approx 2E$)---remain cleanly separated.
+    \item[Why reverse $S\to\tau$ excitation is negligible:] At $T = 10~\mathrm{mK}$, equilibrium $S$-TLSs at $E \sim 1\text{--}10~\mathrm{K}$ sit strictly in $\ket{g_S}$ ($e^{-E/(k_B T)} < 10^{-13}$). Even if an $S$-TLS is excited by the microwave drive at $E_0$ and swept upward at 432.9~kHz, 5V, integrating its STM decay $\int_{E_0}^{E_\text{stop}} \Gamma_1^S(E)\,\dd{t} = 1$ halts it at $E_\text{stop} \approx 0.44~\mathrm{K}$ ($r_\text{dc} = 1$) to $0.80\text{--}0.92~\mathrm{K}$ ($\expval{r}_W$) for typical $\sin{u_S} = 0.7$. Only rare small-$\sin{u_S} \approx 0.2$ $S$-TLSs survive to $\sim 2.6\text{--}3.1~\mathrm{K}$, and their transverse coupling $V_\text{off} \propto \sin{u_S}$ is suppressed. Thus high-energy $S$-TLSs act as a one-way ground-state drain.
+\end{description}
+
+\Needspace{12\baselineskip}
+\part{Step-by-Step Derivation}
+\section{Two-TLS Hamiltonian \& Eigenbasis Rotation}
+In the localized double-well basis, the uncoupled Hamiltonians of one $\tau$-TLS and one $S$-TLS separated by distance $R$ are:
+\begin{equation} \label{eq:Two-TLS}
+    H_\tau = \frac{1}{2} \pqty{\Delta_\tau(t) \sigma_z^{(\tau)} + \Delta_{0,\tau} \sigma_x^{(\tau)}}, \quad H_S = \frac{1}{2} \pqty{\Delta_S(t) \sigma_z^{(S)} + \Delta_{0,S} \sigma_x^{(S)}}.
+\end{equation}
+Their phonon-mediated elastic dipole--dipole interaction couples the well-occupation operators $\sigma_z^{(\tau)}$ and $\sigma_z^\pqty{S}$.
+
+In Ref.~\cite{yu2022} Eq.~(6), the non-equilibrium density of states of the strongly-coupled $S$-TLSs is governed by the Efros--Shklovskii Stability Criterion:
+\begin{equation} \label{eq:ESSC}
+    E_S + E_\tau - \frac{2u}{R^3} > 0,
+\end{equation}
+where $E_i$ ($i\in\{S,\tau\}$) is each TLS's excitation energy, $u/R^3$ is their mutual interaction, and $R$ is the distance between them. In Eq.~(6) of Ref.~\cite{yu2022}, $\tau$-TLSs that violate this condition (captured by the step function $\Theta(2u/R^3 - E_S - E_\tau)$) suppress the $S$-TLS density of states (dipole gap).
+
+To match this exact criterion in the two-TLS Hamiltonian, consider the classical ($\Delta_0 \to 0$) limit of two coupled TLSs in the localized well-occupation basis ($\sigma_z^{(i)} = \pm 1$):
+\begin{equation}
+    H = \frac{1}{2} h_1 \sigma_z^{(1)} + \frac{1}{2} h_2 \sigma_z^{(2)} + J \sigma_z^{(1)} \sigma_z^{(2)}.
+\end{equation}
+Taking $h_1,h_2 > 0$, the four energy levels are:
+\begin{enumerate}
+    \item Ground state $(-,-)$:
+    \begin{equation}
+        E_{--} = -\frac{1}{2} (h_1 + h_2) + J.
+    \end{equation}
+    \item Single-flip excitations $(+,-), (-,+)$:
+    \begin{equation}
+        E_1 = E_{+-} - E_{--} = h_1 - 2J,\quad E_2 = E_{-+} - E_{--} = h_2 - 2J.
+    \end{equation}
+    \item Double-flip excitation $(+,+)$:
+    \begin{equation}
+        E_{12} = E_{++} - E_{--} = h_1 + h_2 = E_1 + E_2 + 4J.
+    \end{equation}
+\end{enumerate}
+
+For an attractive interaction ($J = -\abs{J}$), ground-state stability against a simultaneous double flip requires $E_{12} > 0$, yielding:
+\begin{equation}\label{eq:gnd_dbl_stab}
+    E_1 + E_2 - 4\abs{J} > 0.
+\end{equation}
+Matching the interaction term $4\abs{J}$ directly to the interaction term in Ref.~\cite{yu2022} fixes $\abs{J} = \flatfrac{u_{\tau S}}{(2R^3)}$. Including the dimensionless angular orientation factor $\eta$ of the $1/R^3$ elastic tensor, this uniquely sets the interaction Hamiltonian:
+\begin{equation}\label{eq:H_int}
+    H_\mathrm{int} = \frac{\eta u_{\tau S}}{2R^3} \sigma_z^{(\tau)} \sigma_z^{(S)}.
+\end{equation}
+
+Rotating each TLS into its instantaneous energy eigenbasis $\Bqty{\ket{g_i},\ket{e_i}}$ via $\sigma_z^{(i)} = \frac{\Delta_i}{E_i} \tilde{\sigma}_z^{(i)} - \frac{\Delta_{0,i}}{E_i} \tilde{\sigma}_x^{(i)}$ isolates the transverse flip-flop term in Eq.~\eqref{eq:H_int}:
+\begin{equation}\label{eq:H_flp}
+    H_\mathrm{int}^\perp = \frac{\eta u_{\tau S}}{2R^3} \pqty{\frac{\Delta_{0,\tau}}{E_\tau}} \pqty{\frac{\Delta_{0,S}}{E_S}} \tilde{\sigma}_x^{(\tau)} \tilde{\sigma}_x^{(S)}.
+\end{equation}
+Acting on the resonant-subspace ket $\ket{e_\tau,g_S} = \ket{e_\tau} \otimes \ket{g_S}$:
+\begin{equation}
+    \pqty{\tilde{\sigma}_x^{(\tau)} \otimes \tilde{\sigma}_x^\pqty{S}} \pqty{\ket{e_\tau} \otimes \ket{g_S}} = \pqty{\tilde{\sigma}_x^\pqty{\tau} \ket{e_\tau}} \otimes \pqty{\tilde{\sigma}_x^\pqty{S} \ket{g_S}} = \ket{g_\tau} \otimes \ket{e_S} = \ket{g_\tau,e_S}.
+\end{equation}
+Projecting onto the bra $\bra{g_\tau,e_S} = \bra{g_\tau} \otimes \bra{e_S}$ gives:
+\begin{equation}
+    \mel{g_\tau,e_S}{\tilde{\sigma}_x^\pqty{\tau} \tilde{\sigma}_x^\pqty{S}}{e_\tau,g_S} = \braket{g_\tau} \braket{e_S} = 1 \cdot 1 = 1.
+\end{equation}
+At energy matching $E_\tau = E_S = E$, this unit matrix element yields the exact off-diagonal flip-flop coupling:
+\begin{equation}\label{eq:flp_cpl}
+    V_\mathrm{off}(R) \equiv \mel{g_\tau,e_S}{H_\mathrm{int}}{e_\tau,g_S} = \frac{\eta u_{\tau S}}{2R^3} \pqty{\frac{\Delta_{0,\tau}}{E}} \sin(u_S),\quad \sin(u_S) \equiv \frac{\Delta_{0,S}}{E}.
+\end{equation}
+
+\section{Relative Sweep Kinematics}
+Differentiating $E_i(t) = \sqrt{\pqty{\Delta_i(t)}^2 + \Delta_{0,i}^2}$ with respect to time gives:
+\begin{align}\label{eq:energy_sweeps}
+    \dot{E}_\tau(t) &= \frac{\Delta_\tau(t)}{E_\tau(t)} \dot{\Delta}_\tau(t) = \pm \frac{\abs{\Delta_\tau(t)}}{E_\tau(t)} y_\tau \pqty{\hbar v_{\tau,0}} = s_\tau a(t) \hbar v_{\tau,0}, \\
+    \dot{E}_S(t) &= \frac{\Delta_S(t)}{E_S(t)} \dot{\Delta}_S(t) = z_S \cos(u_S) \lambda \hbar v_{\tau,0},
+\end{align}
+where $a(t) \equiv y_\tau \abs{\Delta_\tau(t)}/E_\tau(t) \in [0,1]$ ($y_\tau \equiv \abs{\cos\theta_\tau}$), $\lambda \equiv p_S/p_\tau \ge 0$, and $z_S = s_S \cos\theta_S \in [-1,1]$ is uniformly distributed over $[-1,1]$ (capturing both the isotropic dipole orientation $\cos\theta_S$ and the two equally likely signs $s_S = \pm 1$ of $\Delta_S$).
+
+Near a crossing $E_\tau(t_0) = E_S(t_0) = E$, the detuning evolves linearly as $E_\tau(t) - E_S(t) = \hbar v_\mathrm{rel}(t - t_0)$ with exact relative sweep speed:
+\begin{equation}\label{eq:v_rel}
+    v_\mathrm{rel}(u_S, z_S) =  v_{\tau,0} \abs{a(t) - \lambda \cos(u_S) z_S}.
+\end{equation}
+Notice that $v_\mathrm{rel}$ stays strictly nonzero even if $p_S = 0$ ($\lambda = 0$), since the excited $\tau$-TLS itself is sweeping through the stationary $S$-TLS energy spectrum at speed $a(t) v_{\tau,0}$.
+
+\section{Single-Crossing Flip Probability into a Decaying $S$-TLS (Akulin--Schleich Theorem)}
+In the resonant subspace $\Bqty{\ket{1} = \ket{e_\tau,g_S},\ \ket{2} = \ket{g_\tau,e_S}}$, the $S$-TLS state $\ket{2}$ decays irreversibly to $\ket{g_\tau,g_S}$ by emitting a phonon at rate
+\begin{equation}
+    \Gamma_1^S(E,u_S) = \Gamma_{1,\mathrm{max}}^S(E_0) \pqty{\frac{E}{E_0}}^3 \sin[2](u_S) \gg \Gamma_1^\tau.
+\end{equation}
+Because $E \gg k_B T$, thermal re-excitation from $\ket{g_\tau,g_S}$ back to $\ket{2}$ is exponentially forbidden ($\propto e^{-\flatfrac{E}{(k_B T)}} < 10^{-13}$).
+
+The probability amplitudes ($c_1,c_2$) obey the non-Hermitian Landau--Zener Schrödinger equation~\cite{akulin1992}:
+\begin{equation}\label{eq:LZ_amps}
+    i\dot{c}_1 = +\frac{v_\mathrm{rel} t}{2} c_1 + \frac{V_\mathrm{off}}{\hbar} c_2,\quad i\dot{c}_2 = \pqty{-\frac{v_\mathrm{rel} t}{2} - i\frac{\Gamma_1^S}{2}} c_2 + \frac{V_\mathrm{off}}{\hbar} c_1.
+\end{equation}
+For an infinite linear crossing, the survival probability of the initial excited $\tau$-TLS state $\ket{1}$ is \textbf{strictly independent of the decay rate $\Gamma_1^S$}:
+\begin{equation}
+    P_\mathrm{surv}(R) = \abs{c_1(+\infty)}^2 = \exp(-\frac{2\pi (V_\mathrm{off}(R)/\hbar)^2}{v_\mathrm{rel}}),\quad P_\mathrm{flip}(R) = 1 - P_\mathrm{surv}(R) = 1 - e^{-\alpha(R)},
+\end{equation}
+where $\alpha(R) \equiv 2\pi (V_\mathrm{off}(R)/\hbar)^2/v_\mathrm{rel}$.
+
+We can achieve the same result through the Fermi Golden Rule: when $\Gamma_1^S \gg V_\mathrm{off}/\hbar$, adiabatic elimination of $c_2$ yields an instantaneous decay rate:
+\begin{equation}
+    \Gamma_\mathrm{pair}(t) = \frac{2(V_\mathrm{off}/\hbar)^2 \Gamma_2^S}{(v_\mathrm{rel}t)^2 + (\Gamma_2^S)^2} \qq{with} \Gamma_2^S = \frac{\Gamma_1^S}{2}.
+\end{equation}
+Integrating this Lorentzian over all times gives:
+\begin{equation}
+    \int_{-\infty}^{\infty} \frac{2(V_\mathrm{off}/\hbar)^2\Gamma_2^S}{(v_\mathrm{rel}t)^2 + (\Gamma_2^S)^2} \dd{t} = \frac{2(V_\mathrm{off}/\hbar)^2\Gamma_2^S}{v_\mathrm{rel}} \cdot \frac{\pi}{\Gamma_2^S} = \frac{2\pi (V_\mathrm{off}/\hbar)^2}{v_\mathrm{rel}} = \alpha(R).
+\end{equation}
+
+\subsection{Validity of $\Gamma_1^S$ Independence}
+Vitanov \& Stenholm~\cite{vitanov1997} conclude that the ground-state survival probability's independence from the decay rate holds only for the original infinite, constant-coupling, linear-detuning Landau--Zener model. In their finite Landau--Zener model (coupling active over a finite duration, parameterized in the notation of Ref.~\cite{vitanov1997}---distinct from $\tau$-TLS, $\gamma_\tau$, and $\alpha(R)$ above---by dimensionless sweep duration $\tau$, dimensionless decay rate $\gamma = \Gamma/\beta$, and coupling parameter $\alpha = \flatfrac{V}{(2\beta)}$), the large-$\gamma$ adiabatic-elimination result is:
+\begin{equation} \label{eq:ad_elim}
+    P_1 \approx \exp(-4\alpha^2 \arctan(\frac{\tau}{\gamma})).
+\end{equation}
+This recovers the $\Gamma$-independent LZ formula $e^{-2\pi \alpha^2}$ only in the limit $\tau \gg \gamma$. Finite sweep duration breaks $\Gamma_1^S$-independence under two distinct conditions:
+\begin{enumerate}
+    \item \textbf{Overdamped / large-decay breakdown ($\gamma \gtrsim \tau \leftrightarrow \hbar\Gamma_2^S \gtrsim \Delta_\mathrm{rel,half}$):}
+    When the decay rate becomes comparable to or exceeds the finite sweep span, $\arctan(\tau/\gamma)$ drops below $\pi/2$ and scales as $\tau/\gamma$. As a result, $P_1 \to 1$ as $\gamma$ increases---a phenomenon called quantum overdamping~\cite{vitanov1997}. On \texttt{Al-Sapp} at $\nu = 432.9~\mathrm{kHz}$, even at $\lambda = 0$, $\flatfrac{\Delta_{\tau,\mathrm{half}}}{(\hbar \Gamma_2^S)} \approx 207$ at $E = 2E_0$ and $13.2$ at $E = 5E_0$ (at $r_\mathrm{dc} = 1$), rising to $1565$ and $100$ at the HFSS edge ($r_\mathrm{dc} \approx 7$). The condition $\Delta_\mathrm{rel,half} \gg \hbar\Gamma_2^S$ holds cleanly across the main outer excursion and only begins to break down near $E \gtrsim 10E_0$ where $S$-TLSs become overdamped ($\Gamma_2^S \sim E$).
+    \item \textbf{Small-decay / finite-duration coherent deviation ($\gamma \lesssim 1$ when $\tau$ is not asymptotically large):}
+    As shown in the exact numerical curves of Ref.~\cite{vitanov1997}, when $\tau$ is finite and $\gamma$ is small ($\gamma \lesssim 1$), the exact survival probability rises above the large-$\gamma$ asymptotic curve and varies with $\gamma$ rather than remaining flat at $e^{-2\pi \alpha^2}$. Only when $\tau$ is sufficiently large does the small-$\gamma$ plateau flatten onto the $\Gamma$-independent LZ value before turning upward at $\gamma \gtrsim \tau$.
+\end{enumerate}
+
+Vitanov \& Stenholm list additional non-LZ conditions that break the $\Gamma$-independence:
+\begin{itemize}
+    \item Time-dependent / pulsed coupling $V(t)$: Both in the Demkov--Kunike model ($V(t) = A \sech(t/T)$, $\Delta(t) = B \tanh(t/T) + D$) and in a modified LZ model with linear detuning but non-constant $V(t)$, $P_1$ retains an explicit $\Gamma$-dependence.
+    \item Nonlinear detuning $\Delta(t) \propto t^n$ ($n > 1$): Even for infinite duration and constant coupling, $P_1$ depends on $\Gamma$ as $\exp(-\mathrm{const} \cdot \Gamma^{-1 + 1/n})$, with the $\Gamma$-dependence growing stronger as $n$ increases.
+    \item Constant detuning $\Delta(t) = \mathrm{const}$: $P_1(\Gamma)$ is non-monotonic and exhibits a minimum (maximum population loss) at $\Gamma \approx \Delta$.
+\end{itemize}
+
+\section{3D Ensemble Holtsmark / Förster Averaging Over $(R, u_S, z_S)$}
+In the STM / Two-TLS distribution~\cite{yu2022}, the density of $S$-TLSs per unit volume, energy, tunneling angle, and signed orientation is:
+\begin{equation} \label{eq:rho_S}
+    P_S(E,u_S,z_S)\dd{E}\dd{u_S}\dd{z_S} = \rho_S(E) \frac{\dd{u_S}}{\sin{u_S}} \frac{\dd{z_S}}{2} \dd{E}.
+\end{equation}
+During an infinitesimal time interval $\dd{t}$, the energy window swept past $E_\tau(t)$ is $\dd{E} = \hbar v_\mathrm{rel} \dd{t}$. The expected number of $S$-TLSs in the spherical shell $4\pi R^2 \dd{R}$ with parameters $(u_S,z_S)$ that cross $E_\tau(t)$ during $\dd{t}$ is:
+\begin{equation} \label{eq:dN_S}
+    \dd{N}(R,u_S,z_S) = 4\pi R^2 \dd{R} \cdot \rho_S(E) \frac{\dd{u_S}}{\sin{u_S}} \frac{\dd{z_S}}{2} \pqty{\hbar v_\mathrm{rel} \dd{t}}.
+\end{equation}
+Assuming independent, Poisson-distributed $S$-TLSs in 3D space (taking $N,V \to \infty$ at fixed density~\cite{inokuti1965}), the disorder-averaged survival probability over $\dd{t}$ is:
+\begin{equation} \label{eq:disrd_surv}
+    S(\dd{t}) = \prod_{R,u_S,z_S} \pqty{1 - \dd{N} P_\mathrm{flip}(R)} = \exp(-\Gamma_{\tau \to S}^\mathrm{swept} \dd{t}),
+\end{equation}
+where $P_\mathrm{flip}(R) = 1 - e^{-\alpha(R)} = 1 - e^{-A/R^6}$, with
+\begin{equation} \label{eq:flip_coeff}
+    A \equiv \frac{2\pi}{v_\mathrm{rel}} \pqty{\frac{\abs{\eta} u_{\tau S}}{2\hbar} \frac{\Delta_{0,\tau}}{E} \sin{u_S}}^2,
+\end{equation}
+and the instantaneous swept-bath rate is:
+\begin{equation} \label{eq:swept_rate}
+    \Gamma_{\tau \to S}^\mathrm{swept} = \int_{0}^{\pi/2} \frac{\dd{u_S}}{\sin{u_S}} \int_{-1}^{1} \frac{\dd{z_S}}{2} \rho_S(E) \hbar v_\mathrm{rel} \int_{0}^{\infty} 4\pi R^2 \dd{R} \pqty{1 - e^{-A/R^6}}.
+\end{equation}
+Unlike static donor luminescence---where decay is non-exponential because donors with nearby acceptors are exhausted first~\cite{inokuti1965}---during a \textbf{single} sweep, each successive $\dd{t}$ brings the $\tau$-TLS into resonance with a fresh slice of $S$-TLSs in $\dd{E} = \hbar v_\mathrm{rel} \dd{t}$. Multiplying $S(\dd{t})$ over the duration of a single half-period yields $\exp(-\int\Gamma_{\tau\to S}^\mathrm{swept}(t) \dd{t})$, which reduces to $\exp(-\Gamma t)$ for a constant rate, and to $e^{-R_\mathrm{out}}$ when integrated over the outer excursion.
+
+Substituting $x = R^3$ ($4\pi R^2 \dd{R} = \frac{4\pi}{3}\dd{x}$) and then $w = A/x^2$ yields the \textbf{Holtsmark/Förster identity}:
+\begin{equation} \label{eq:H-F_int}
+    \int_{0}^{\infty} 4\pi R^2 \pqty{1 - e^{-A/R^6}} \dd{R} = \frac{4\pi}{3} \int_{0}^{\infty} \pqty{1 - e^{-A/x^2}} \dd{x} = \frac{4\pi^{3/2}}{3} \sqrt{A}.
+\end{equation}
+Because $\sqrt{A} \propto \flatfrac{\sin{u_S}}{(\hbar\sqrt{v_\mathrm{rel}})}$, substituting $\sqrt{A}$ back into $\Gamma_{\tau\to S}^\mathrm{swept}$ produces exact cancellations:
+\begin{itemize}
+    \item \textbf{Cancellation of $\hbar$:} The $\hbar$ factor in the swept energy window $\dd{E} = \hbar v_\mathrm{rel} \dd{t}$ cancels the $1/\hbar$ factor inside $\sqrt{A}$.
+    \item \textbf{Cancellation of $\sin{u_S}$:} The $\sin{u_S} \equiv \Delta_{0,S}/E$ factor from the flip-flop coupling $V_\mathrm{off}(R)$ inside $\sqrt{A}$ cancels the $1/\sin{u_S}$ factor in the STM tunneling-angle measure $\dd{u_S}/\sin{u_S}$, so no $\Delta_{0,\mathrm{min}}$ infrared cutoff appears.
+\end{itemize}
+Additionally, $v_\mathrm{rel}/\sqrt{v_\mathrm{rel}} = \sqrt{v_\mathrm{rel}}$, leaving the rate proportional to $\sqrt{v_{\tau,0}}$.
+
+We are left with the \textbf{exact swept-bath rate for arbitrary $\lambda \ge 0$:}
+\begin{equation} \label{eq:tau-S_exact}
+    \Gamma_{\tau\to S}^\mathrm{swept}(E,a;\lambda) = K\bqty{\rho_S(E)u_{\tau S}} \frac{\Delta_{0,\tau}}{E} \sqrt{v_{\tau,0}}\, \mathcal{I}(a,\lambda),
+\end{equation}
+with exact prefactor (taking $\expval{\abs{\eta}} \approx 1/\sqrt{3}$):
+\begin{equation} \label{eq:K_prefac}
+    K \equiv \frac{2\pi ^{3/2}}{3} \sqrt{2\pi} \expval{\abs{\eta}} \approx 5.372.
+\end{equation}
+
+\section{Exact Closed-Form Kinematic Integral $\mathcal{I}(a,\lambda)$}
+The dimensionless kinematic integral is:
+\begin{equation} \label{eq:kin_int}
+    \mathcal{I}(a,\lambda) \equiv \int_{0}^{\pi/2} \dd{u_S} \frac{1}{2} \int_{-1}^{1} \dd{z_S} \sqrt{\abs{a - \lambda \cos(u_S) z_S}}.
+\end{equation}
+
+Let $c \equiv \lambda \cos{u_S} \ge 0$. The inner $z_S$-integral evaluates in closed elementary form:
+\begin{itemize}
+    \item If $c \le a$: $\frac{1}{2} \int_{-1}^{1} \sqrt{a - c z_S} \dd{z_S} = \frac{(a + c)^{3/2} - (a - c)^{3/2}}{3c}$.
+    \item If $c > a$ (sign flips at $z_S = a/c$): $\frac{1}{2}\int_{-1}^{1} \sqrt{\abs{a - c z_S}} \dd{z_S} = \frac{(c + a)^{3/2} + (c - a)^{3/2}}{3c}$.
+\end{itemize}
+Both cases combine into one smooth expression:
+\begin{equation}
+    \mathcal{I}(a,\lambda) = \int_{0}^{\pi/2} \dd{u_S} \frac{(a+c)^{3/2} - \sgn{a-c} \abs{a - c}^{3/2}}{3c},\quad c = \lambda \cos{u_S}.
+\end{equation}
+
+The expression can be evaluated analytically in the limits:
+\begin{enumerate}
+    \item \textbf{Stationary $S$-bath limit ($\lambda = 0$, i.e., $p_S = 0$):} As $c\to 0$, the integrand approaches $\sqrt{a}$, so:
+    \begin{equation}
+        \mathcal{I}(a,0) = \frac{\pi}{2}\sqrt{a} \approx 1.5708 \sqrt{a}.
+    \end{equation}
+    \item \textbf{Fast-swept $S$-bath limit ($\lambda \gg 1$, i.e., $p_S \gg p_\tau$):} When $c \gg a$, the integrand approaches $\frac{2}{3}\sqrt{c} = \frac{2}{3}\sqrt{\lambda}\sqrt{\cos{u_S}}$, so:
+    \begin{equation}
+        \mathcal{I}(a,\lambda) \xrightarrow{\lambda \gg 1} c_\infty \sqrt{\lambda}, \qquad c_\infty = \frac{2}{3}\int_{0}^{\pi/2} \sqrt{\cos{u_S}} \dd{u_S} = \frac{\sqrt{\pi} \Gamma(3/4)}{3 \Gamma(5/4)} \approx 0.7988.
+    \end{equation}
+    \item \textbf{Global interpolation across all $\lambda \in [0,\infty)$ (verified numerically to $<7.8\%$ max error):}
+    \begin{equation}
+        \mathcal{I}(a,\lambda) \approx \bqty{\pqty{\frac{\pi}{2}\sqrt{a}}^4 + \pqty{c_\infty \sqrt{\lambda}}^4}^{1/4}.
+    \end{equation}
+\end{enumerate}
+
+\section{Integrating Along the Outer Excursion ($R_\mathrm{out}^\mathrm{swept}$)}
+To insert this into the solver alongside $R_\text{out}^\text{STM}$, we integrate $\Gamma_{\tau\to S}^\text{swept}$ out to the turning point $\Delta_\text{max}$ and back:
+\begin{equation}
+    R_\text{out}^\text{swept} = 2 \int_{t_\text{res}}^{t_\text{max}} K \bqty{\rho_S(E_\tau(t)) u_{\tau S}} \frac{\Delta_{0,\tau}}{E_\tau(t)} \sqrt{v_{\tau,0}} \mathcal{I}(a(t),\lambda) \dd{t},
+\end{equation}
+where $\dot{\Delta}_\tau = \hbar y_\tau v_{\tau,0}$ gives $\dd{t} = \flatfrac{\dd{\Delta_\tau}}{(\hbar y_\tau v_{\tau,0})}$. Changing to the dimensionless asymmetry coordinate $x \equiv \Delta_\tau/\Delta_{0,\tau}$ (so $E_\tau = \Delta_{0,\tau}\sqrt{x^2 + 1}$, $x_\text{res} = \Delta_\text{res}/\Delta_{0,\tau} = \cot{u_\tau}$, and $x_\text{max} = \Delta_\text{max} / \Delta_{0,\tau}$):
+\begin{equation}
+    R_\text{out}^\text{swept} = 2K \frac{\Delta_{0,\tau}}{\hbar y_\tau \sqrt{v_{\tau,0}}} \int_{x_\text{res}}^{x_\text{max}} \bqty{\rho_S(E_\tau(x)) u_{\tau S}} \frac{\mathcal{I}(a(x),\lambda)}{\sqrt{x^2 + 1}} \dd{x}.
+\end{equation}
+
+\subsection{Plateau Approximation ($\rho_S(E_\tau) \to \rho_S(E_\text{hi})$)}
+Here $E_\text{hi}$ is not a new model parameter, but a shorthand reference scale in the ungapped, nearly flat plateau of the equilibrium $S$-TLS density of states at or above the Efros--Shklovskii soft-gap edge ($E_\text{hi} \gtrsim E_\text{max} \sim 10\,k_B\text{K}$). Pulling $\rho_S(E_\tau(x))$ out of the integral as the constant $\rho_S(E_\text{hi})$ yields closed elementary upper bounds in both dipole-ratio limits:
+
+\begin{itemize}
+    \item \textbf{At $\lambda=0$ (strictly dipole-free kinematics):} Using $\mathcal{I}(a,0) = \frac{\pi}{2}\sqrt{y_\tau \Delta_\tau / E_\tau} = \frac{\pi}{2} \sqrt{y_\tau} x^{1/2} (x^2 + 1)^{-1/4}$:
+    \begin{equation}
+        R_\text{out}^\text{swept}(\lambda=0) = 2\pqty{\frac{\pi}{2}K} \bqty{\rho_S(E_\text{hi}) u_{\tau S}} \frac{\Delta_{0,\tau}}{\hbar\sqrt{y_\tau v_{\tau,0}}} \mathcal{L}_0(x_\text{res},x_\text{max}),
+    \end{equation}
+    where the dimensionless outer-excursion integral $\mathcal{L}_0$ evaluates in exact elementary functions via the substitution $z \equiv \pqty{x^2/(x^2 + 1)}^{1/4} = \sqrt{\Delta_\tau/E_\tau}$:
+    \begin{equation}
+        \begin{split}
+            &\mathcal{L}_0(x_\text{res},x_\text{max}) \equiv \int_{x_\text{res}}^{x_\text{max}} \frac{\sqrt{x}}{(x^2 + 1)^{3/4}} \dd{x} = \bqty\Big{\artanh{z} - \arctan(z)}_{z_\text{res}}^{z_\text{max}}, \\
+            \qq*{where} &z_\text{res} = \sqrt{\cos{u_\tau}}, \quad z_\text{max} = \sqrt{\frac{\Delta_\text{max}}{E_\text{max}}}.
+        \end{split}
+    \end{equation}
+    \item \textbf{At $\lambda \gg 1$ (fast-swept $S$-bath; $p_S \gg p_\tau$):} Using $\mathcal{I}(a,\lambda) \to c_\infty \sqrt{\lambda}$ ($x$-independent):
+    \begin{equation}
+        R_\text{out}^\text{swept}(\lambda \gg 1) = 2(K c_\infty) \bqty{\rho_S(E_\text{hi})u_{\tau S}} \sqrt{\lambda} \frac{\Delta_{0,\tau}}{\hbar y_\tau\sqrt{v_{\tau,0}}} \mathcal{L}_\infty(x_\text{res},x_\text{max}),
+    \end{equation}
+    where
+    \begin{equation}
+         \mathcal{L}_\infty(x_\text{res},x_\text{max}) \equiv \int_{x_\text{res}}^{x_\text{max}} \frac{\dd{x}}{\sqrt{x^2 + 1}} = \arsinh{x_\text{max}} - \arsinh{x_\text{res}} = \ln(\frac{\Delta_\text{max} + E_\text{max}}{\Delta_\text{res} + E_0}).
+    \end{equation}
+\end{itemize}
+Outside the valley ($x \gg 1$), $\Delta_\tau/E_\tau \to 1$, so both integrands share the same $1/x$ tail; explicitly, $\artanh{z} - \arctan(z) = \arsinh{x} + \pqty{\frac{1}{2}\ln{2} - \frac{\pi}{4}} + \order{x^{-2}}$. Because the constant offset ($\approx -0.439$) cancels between limits, $\mathcal{L}_0(x_\text{res},x_\text{max}) / \mathcal{L}_\infty(x_\text{res},x_\text{max}) \in [0.94, 0.98]$ across the entire physical range $E_\text{max} / E_0 \in [3, 30]$, making the outer integral effectively logarithmic in both limits.
+
+\subsection{Energy Hierarchy \& Gap-Wall Caveat}
+At each cross-relaxation event, energy conservation enforces $E_S(t) = E_\tau(t) \in (E_0, E_{\tau,\mathrm{max}}]$, sitting within the \texttt{Al-Sapp} energy hierarchy:
+\begin{equation}
+    \begin{split}
+    &E_0\,(\approx 0.3~\text{K}) < E_{\tau,\mathrm{max}}(r_\mathrm{dc} = 1)\,(\approx 1.2\text{--}3.4~\text{K}) < E_{\tau,\mathrm{max}}(\expval{r}_W) \\
+    &\sim E_\text{max} \sim E_\text{hi}\,(\approx 10\text{--}20~\text{K}) < E_{S,\text{sweep}}\,(\approx 20\text{--}43~\text{K}).
+    \end{split}
+\end{equation}
+\begin{itemize}
+    \item \textbf{High-field edge $\tau$-TLSs} ($\expval{r}_W = 6.3\text{--}7.6$, carrying most of the resonator participation weight) genuinely reach or exceed the ungapped plateau $E_\text{max} \sim E_\text{hi}$.
+    \item \textbf{Bulk mean-field $\tau$-TLSs} ($r_\mathrm{dc} \approx 1$) turn around below $E_\text{max}$, climbing only partway up the Efros--Shklovskii soft gap $\rho_S^\text{eq}(E_\tau) \approx \rho_S(E_\text{hi})(E_\tau / E_\text{max})^\mu$ ($\mu = \frac{8\pi}{3} \rho_\tau u_{\tau S} C \approx 1.6\text{--}1.7$ on \texttt{Al-Sapp}). Retaining this profile inside the integral replaces the $1/x$ tail with $x^{\mu - 1} \sim x^{0.6\text{--}0.7}$, concentrating relaxation near $E_{\tau,\mathrm{max}}$ and strongly reducing the plateau upper bound in equilibrium (quantified alongside non-equilibrium dynamic un-gapping in Section~\ref{sec:corr_A}).
+\end{itemize}
+
+\subsection{Scaling with STM 1-Phonon Relaxation}
+This comparison is crucial to validate the contribution of this relaxation mechanism compared to the seemingly dominant STM one.
+
+\begin{itemize}
+    \item \textbf{STM 1-phonon:} $R_\text{out}^\text{STM} \propto \sin[2](u_\tau) \cdot (V_\text{bias} r_\text{dc} / \nu)$---vanishes rapidly as $1/\nu$ and as $\sin[2](u_\tau)$.
+    \item \textbf{Swept $\tau\to S$:} $R_\text{out}^\text{swept} \propto \sin[1](u_\tau) \cdot \ln(E_\text{max}/E_0) / \sqrt{V_\text{bias} r_\text{dc} \nu}$---decays only as $1/\sqrt{\nu}$ and stays active for small-$\sin{u_\tau}$ and bulk-$r_\text{dc}$ TLSs.
+    \item \textbf{Automatic valley protection:} Inside the valley ($E \le E_0$) at 15.2~kHz, both $\rho_S(E_0,\nu)/\rho_S(E_\text{hi}) \approx 0.12\text{--}0.14$ and $\sqrt{\nu/(432.9~\text{kHz})} \approx 0.19$ suppress $\Gamma_{\tau\to S}^\text{swept}$ by $\sim 40\times$, naturally explaining why introducing the swept relaxation rate as a phenomenological parameter worked without breaching the 2.8--35~kHz model-free bounds.
+\end{itemize}
+
+\Needspace{12\baselineskip}
+\part{Dipole-Agnostic Caveat \& Numerical Crosscheck}
+
+\section{Fixing the Prefactor from $\tan\delta$}
+The Two-TLS model is agnostic to the $S$-TLS electric dipole moment $p_S$~\cite{schechter2013}. Therefore, we might look into a dipole-independent fitting procedure of the loss tangent. However, microwave dielectric loss measures $\tan\delta_{S,0}^\text{max} \propto p_S^2 \rho_S(E_\text{hi})$ and $\tan\delta_0^\tau \propto p_\tau^2 \rho_\tau$, so converting $\tan\delta$ into $\rho_S/\rho_\tau$ introduces $(p_\tau/p_S)^2$. Together with $\sqrt{\lambda} = \sqrt{p_S/p_\tau}$, a dipole-dependent substitution scales as $p_S^{-3/2}$---which varies by $2\text{--}3\times$ across unconverged $S$-TLS fitting chains and must not be fed back into $\tau$-TLS computations.
+
+\section{Purely Elastic Benchmark}
+In the Two-TLS model~\cite{schechter2013}, the elastic couplings obey $u_{\tau S} = g u_{SS}$ with $g = \gamma_\tau / \gamma_S = \sqrt{\Gamma_1^\tau/\Gamma_1^S}$. Hence:
+\begin{equation}
+    \rho_S(E_\text{hi}) u_{\tau S} = g \chi_{SS},\qquad \chi_{SS} \equiv \rho_S(E_\text{hi}) u_{SS}.
+\end{equation}
+Taking the Schechter--Stamp universality benchmark $\chi_{SS} \sim \rho_\tau u_{\tau S}$---with $\rho_\tau u_{\tau S} = B / \bqty{\frac{8\pi}{3}\ln(1 + E_\text{max}/E_0)}$~\cite{yu2022} extracted directly from each resonator's own low-power $\tan\delta_{S,0}$ fit parameter $B$ ($0.9637$ on 6427~MHz, $0.9804$ on 6789~MHz; $E_\text{max} = 10~\mathrm{K}$, giving $\pm 20\%$ sensitivity across $E_\text{max} \in [5, 20]~\mathrm{K}$)---yields $\rho_S(E_\text{hi}) u_{\tau S} \approx C_0 = g \rho_\tau u_{\tau S}$ with \textbf{zero $p_S$ input.}
+
+\begin{table}[!htbp]
+    \centering
+    \footnotesize
+    \caption{3D plateau baseline prediction of $R_0$ and $\Gamma_{\text{eff}}$ at $432.9~\text{kHz}$ ($\lambda = 0$, $\sin u_\tau = y_\tau = 0.7$, $K = 5.372$).}
+    \label{tab:prediction}
+    \setlength{\tabcolsep}{3.5pt}
+    \setlength{\aboverulesep}{0pt}
+    \setlength{\belowrulesep}{0pt}
+    \setlength{\extrarowheight}{1pt}
+    \renewcommand{\arraystretch}{1.22}
+    \rowcolors{3}{white}{gray!8}
+    \begin{tabular}{l c c c c c c}
+    \toprule
+    \rowcolor{gray!16}
+    \textbf{Resonator} & $\mathbf{g}$ & $\boldsymbol{\rho_\tau u_{\tau S}}$ & $\mathbf{C_0}$ & \textbf{Predicted $\mathbf{R_0}$} & \textbf{Implied $\boldsymbol{\Gamma_{\text{eff}}}$} & \textbf{Empirical \texttt{PerOut}} \\
+    \rowcolor{gray!16}
+    (\texttt{Al-Sapp}, Pass~2) & $\scriptstyle\sqrt{\Gamma_1^\tau / \Gamma_1^S}$ & (from $B$) & $\scriptstyle g\,\rho_\tau u_{\tau S}$ & ($r_\mathrm{dc}=1$ / HFSS $\expval{r}_W$) & $\scriptstyle R_0 / T_{\text{half}}$ (432.9~kHz) & \textbf{Sweet Spot} \\
+    \midrule
+    \textbf{6427~MHz (3V / 5V)} & 0.0069 & 0.0328 & $2.25 \times 10^{-4}$ & 0.27--0.30 / 0.25--0.28 & \textbf{0.22--0.26~MHz} & 0.15--0.30~MHz \\
+    \textbf{6789~MHz (3V / 5V)} & 0.0118 & 0.0339 & $4.00 \times 10^{-4}$ & 0.55--0.57 / 0.43--0.48 & \textbf{0.37--0.49~MHz} & 0.15--0.30~MHz \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Exact Correction A: Equilibrium vs.\ Dynamically Un-Gapped Soft-Gap Profile}\label{sec:corr_A}
+Replacing the flat plateau $\rho_S(E_\text{hi})$ inside $\mathcal{L}_0$ with the soft-gap profile $\rho_S(E,\nu)/\rho_S(E_\text{hi}) = (1 + E_\text{max}/E)^{-\mu(\nu)}$~\cite{yu2022} reveals a crucial physical distinction:
+\begin{itemize}
+    \item \textbf{If $\rho_S(E)$ remained in equilibrium:} The equilibrium gap exponent $\mu_\text{eq} = BC / \ln(1 + E_\text{max}/E_0)$ ($\approx 1.59$ on 6427, $1.71$ on 6789) suppresses $\mathcal{L}_\text{eq} / \mathcal{L}_\text{plat}$ severely---down to 0.009--0.019 at $r_\text{dc} = 1$ (where $E_{\tau,\mathrm{max}} \approx 0.9\text{--}2.4~\text{K} \ll E_\text{max}$) and 0.060--0.106 at $\expval{r}_W$.
+    \item \textbf{Actual non-equilibrium $S$-DOS at 432.9~kHz:} Because the fast bias sweep already dynamically un-gaps the $S$-TLSs, our low-power $\tan\delta_{S,0}$ measurements give $\tan\delta_{S,0}(432.9~\text{kHz}) / \tan\delta_{S,0}^\text{max} = 0.58\text{--}0.63$ across all four datasets. That reduces the active gap exponent directly from $\mu_\text{eq} \approx 1.6\text{--}1.7$ to:
+    \begin{equation}
+        \mu_\text{neq}(\nu) = \frac{-\ln\bqty{\tan\delta_{S,0}(\nu) / \tan\delta_{S,0}^\text{max}}}{\ln(1 + E_\text{max} / E_0)} \approx 0.13\text{--}0.16 \qquad \text{(at 432.9~kHz)},
+    \end{equation}
+    preserving \textbf{65--77\%} of the plateau integral ($\mathcal{L}_\text{neq} / \mathcal{L}_\text{plat} \in [0.65, 0.77]$ across both $r_\text{dc} = 1$ and $\expval{r}_W$).
+\end{itemize}
+
+\subsection{Exact Correction B: Quasi-2D Thin-Film Slab Confinement ($d$ vs.\ $R_*$)}
+When the critical transfer radius $R_* = A^{1/6}$ exceeds a native surface oxide thickness $d$ (e.g., $d \approx 3~\text{nm}$ amorphous $\text{AlO}_x$), the 3D radial integral $I_\text{3D}(A) = \frac{4\pi^{3/2}}{3} R_*^3$ is truncated along the film normal $z \in [-d/2, d/2]$. Averaging the $\tau$-TLS height $z_0$ uniformly across the slab yields the exact slab-to-3D ratio as a function of $s \equiv d/R_*$:
+\begin{equation}
+    \frac{I_\text{slab}(s)}{I_\text{3D}} = \frac{3}{4\pi^{3/2}} \frac{1}{s} \int_0^s \dd{u}\, 2(s - u) \pi \int_{u^2}^{\infty} \dd{w}\, \pqty{1 - e^{-1/w^3}}.
+\end{equation}
+
+In the thin-film limit ($d \ll R_*$), $u\to 0$ and $\int_0^\infty \pqty{1 - e^{-1/w^3}} \dd{w} = \Gamma(2/3) \approx 1.3541$, giving an exact \textbf{linear} reduction in $d/R_*$ (the disk-to-sphere volume ratio $\pi R_*^2 d / \pqty{\frac{4}{3}\pi R_*^3}$):
+\begin{equation}
+    I_\text{2D}(A) = \pi \Gamma(2/3) d R_*^2 = \pi \Gamma(2/3) d A^{1/3}, \quad \frac{I_\text{slab}(d/R_*)}{I_\text{3D}} \xrightarrow{d \ll R_*} \frac{3\Gamma(2/3)}{4\sqrt{\pi}} \frac{d}{R_*} \approx 0.5730 \, \frac{d}{R_*}.
+\end{equation}
+
+\textbf{Modified sweep-rate scaling in pure 2D:} Because $A \propto v_\text{rel}^{-1}$, $I_\text{2D}(A) \propto d v_\text{rel}^{-1/3}$, so multiplying by $\dd{N} \propto \hbar v_\text{rel} \dd{t}$ gives:
+\begin{equation}
+    \Gamma_{\tau\to S}^\text{2D} \propto d v_\text{rel}^{2/3} \propto d \nu^{2/3} \Rightarrow R_\text{out}^\text{2D} = \int_\text{out} \Gamma_{\tau\to S}^\text{2D} \dd{t} \propto \nu^{-1/3},
+\end{equation}
+which decays even more slowly with sweep frequency $\nu$ than the 3D scaling ($\nu^{-1/2}$).
+
+\begin{table}[!htbp]
+    \centering
+    \footnotesize
+    \caption{Non-equilibrium soft-gap and quasi-2D ($d = 3~\text{nm}$) predicted $\Gamma_{\text{eff}}$ [MHz] at $432.9~\text{kHz}$ ($\sin u_\tau = y_\tau = 0.7$).}
+    \label{tab:combined_comparison}
+    \setlength{\tabcolsep}{5pt}
+    \setlength{\aboverulesep}{0pt}
+    \setlength{\belowrulesep}{0pt}
+    \setlength{\extrarowheight}{1pt}
+    \renewcommand{\arraystretch}{1.2}
+    \rowcolors{3}{white}{gray!8}
+    \begin{tabular}{l l c c c c c}
+    \toprule
+    \rowcolor{gray!16}
+    \textbf{Dataset} & \textbf{Spatial Node} & $\boldsymbol{\mathcal{L}_{\text{neq}}/\mathcal{L}_{\text{plat}}}$ & \textbf{3D} & \textbf{2D (3~nm)} & \textbf{2D (3~nm)} & \textbf{\texttt{PerOut}} \\
+    \rowcolor{gray!16}
+    (432.9~kHz) & ($E_{\tau,\max}$) & (vs.\ $\mathcal{L}_{\text{eq}}/\mathcal{L}_{\text{plat}}$) & ($\lambda = 0$) & ($\lambda = 0$) & ($\lambda = p_S/p_\tau$) & \textbf{Sweet Spot} \\
+    \midrule
+    \textbf{6427 3V} & $r_{\text{dc}} = 1.0$ (0.86~K) & 0.68 (0.009) & 0.158 & 0.013 & 0.054 ($R_* = 12.6~\text{nm}$) & 0.15--0.30 \\
+    \textbf{6427 3V} & $\expval{r}_W = 7.57$ (6.29~K) & 0.76 (0.060) & \textbf{0.183} & 0.040 & \textbf{0.159} ($R_* = 4.7~\text{nm}$) & 0.15--0.30 \\
+    \textbf{6427 5V} & $\expval{r}_W = 7.57$ (10.48~K) & 0.76 (0.091) & \textbf{0.165} & 0.046 & \textbf{0.178} ($R_* = 3.7~\text{nm}$) & 0.15--0.30 \\
+    \textbf{6789 3V} & $\expval{r}_W = 6.29$ (8.99~K) & 0.74 (0.070) & \textbf{0.306} & 0.061 & \textbf{0.196} ($R_* = 5.6~\text{nm}$) & 0.15--0.30 \\
+    \textbf{6789 5V} & $\expval{r}_W = 6.29$ (14.98~K) & 0.77 (0.106) & \textbf{0.286} & 0.073 & \textbf{0.231} ($R_* = 4.3~\text{nm}$) & 0.15--0.30 \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\textbf{Key physical takeaway:}
+\begin{itemize}
+    \item In \textbf{3D bulk} ($d \gg R_*$), with zero $p_S$ ($\lambda = 0$) and the measured non-equilibrium dynamic gap, the elastic prediction lands directly on 0.16--0.18~MHz (6427) and 0.29--0.34~MHz (6789).
+    \item In a 3~nm \textbf{quasi-2D native oxide}, the stationary-bath limit ($\lambda = 0$) is suppressed down to 0.04--0.07~MHz, whereas sweeping $S$-TLSs ($\lambda = p_S/p_\tau \approx 13\text{--}17$) shrink $R_*$ to 3.7--5.6~nm and restore the dominant HFSS edge nodes directly onto 0.16--0.23~MHz across all four datasets.
+\end{itemize}
+
+\subsection{Remaining Physical Audits \& Caveats}
+\begin{enumerate}
+    \item \textbf{Electric dipole--dipole vs.\ strain coupling:} Because the swept-bath rate is \textit{linear} in $\rho_S u_{\tau S}$, the ratio of electric to elastic cross-relaxation is $\rho_S u_\text{el}/\rho_S u_\text{strain}$. On \texttt{Al-Sapp}, this ratio is 2.4--2.8\% at surface participation $F = 0.01$ and 8--9\% at $F = 0.003$ (reaching $\sim 25\%$ only if $F \le 10^{-3}$), confirming strain coupling remains dominant.
+    \item \textbf{Quenched disorder across multiple cycles ($\sqrt{k}$ vs.\ $k$):} Over a single half-period, the Holtsmark integral yields exponential decay $e^{-R_\text{out}}$. However, over $k$ \textbf{repeated cycles}, the spatial disorder is \textbf{quenched} rather than freshly resampled on each cycle: the same $\tau$-TLS revisits the \textbf{same spatial configuration} of nearby $S$-TLSs.
+    \begin{itemize}
+        \item For a fixed spatial configuration $\Bqty{R_j}$, surviving $k$ crossings multiplies the single-cycle survival $\prod_j e^{-\alpha(R_j)}$ by itself $k$ times, giving $\exp(-k \sum_j \alpha(R_j))$.
+        \item Averaging over the quenched spatial disorder \textbf{after} raising to the $k$-th power replaces $A \to kA$ in the Holtsmark radial integral $\int_{0}^{\infty} 4\pi R^2 \pqty{1 - e^{-kA/R^6}} \dd{R}$.
+        \item Because the radial integral scales as $\sqrt{A}$, scaling $A \to kA$ multiplies the integrated exponent by $\sqrt{k}$ rather than $k$, changing the disorder-averaged survival from a Markovian reset to the stretched exponential:
+        \begin{equation}
+            \expval{e^{-k \sum_j \alpha(R_j)}} = \begin{cases}
+                e^{-\sqrt{k} R_\text{out}}, & \text{3D}, \\
+                e^{-k^{1/3} R_\text{out}}, & \text{Pure 2D}.
+            \end{cases}
+        \end{equation}
+    \end{itemize}
+\end{enumerate}
+
+\Needspace{12\baselineskip}
+\part{Decoupled Parameterization, Solver Architectures \& Testable Scaling Laws for Code Implementation}
+
+\section{Comparing the Solver Approaches and Where Cross-Relaxation Enters}\label{sec:solver_comparison}
+
+To see exactly where swept-bath $\tau\to S$ cross-relaxation enters \texttt{bloch\_solver.py} (and why different approximations diverge at high sweep rates $\nu$), we track the population difference $w \equiv P_g - P_e = -\expval{\tilde{\sigma}_z} \in [-1,+1]$ ($w_\text{eq} \approx +1$ at $T = 10~\text{mK}$ for $E \ge E_0$) across one periodic half-period $T_\text{half} = \flatfrac{1}{(2\nu)}$ of a resonant $\tau$-TLS ($\Delta_{0,\tau} < E_0$). Every half-period consists of four stages:
+\begin{enumerate}
+    \item \textbf{Descending crossing ($-t_\text{res}$):} $w_1 \to w_1' = (1 - 2p)w_1$, with single-crossing Landau--Zener flip probability $p = 1 - e^{-\xi}$.
+    \item \textbf{Low-energy valley ($E_\tau < E_0$, duration $t_\text{val}$):} $w_1' \to w_2 = 1 - \eta_\text{val}(1-w_1')$, with $\eta_\text{val} = e^{-R_\text{val}}$.
+    \item \textbf{Ascending crossing ($+t_\text{res}$):} $w_2 \to w_2' = (1-2p)w_2$.
+    \item \textbf{High-energy outer excursion ($E_\tau > E_0$, duration $t_\text{out}$):} $w_2' \to w_1 = 1 - \eta_\text{out}(1 - w_2')$, with $\eta_\text{out} = e^{-R_\text{out}}$.
+\end{enumerate}
+
+The six solver architectures differ strictly in how they treat the valley return ($\eta_\text{val}$) and the outer-excursion reset exponent ($R_\text{out}$):
+
+\begin{table}[!htbp]
+    \centering
+    \footnotesize
+    \caption{Comparison of Bloch solver architectures and where swept-bath $\tau \to S$ cross-relaxation enters on \texttt{Al-Sapp}.}
+    \label{tab:solver_comparison}
+    \setlength{\tabcolsep}{4pt}
+    \setlength{\aboverulesep}{0pt}
+    \setlength{\belowrulesep}{0pt}
+    \setlength{\extrarowheight}{1.5pt}
+    \renewcommand{\arraystretch}{1.18}
+    \rowcolors{2}{gray!8}{white}
+    \begin{tabular}{
+        >{\raggedright\arraybackslash}p{2.5cm}
+        >{\raggedright\arraybackslash}p{2.7cm}
+        >{\raggedright\arraybackslash}p{3.1cm}
+        >{\raggedright\arraybackslash}p{2.8cm}
+        >{\raggedright\arraybackslash}p{4.3cm}
+    }
+    \toprule
+    \rowcolor{gray!16}
+    \textbf{Solver Approach} &
+    \textbf{Valley Return} ($\eta_{\text{val}} = e^{-R_{\text{val}}}$) &
+    \textbf{Outer-Excursion Reset} ($R_{\text{out}}$) &
+    \textbf{Where $\boldsymbol{\tau \to S}$ Cross-Relaxation Enters} &
+    \textbf{Physical Validity \& Failure Mode on \texttt{Al-Sapp}} \\
+    \midrule
+    \textbf{Single-Passage LZ} (BKO 2013) &
+    Ignored (each crossing enters at $w = +1$) &
+    Implicitly $R_{\text{out}} \to \infty$ (TLS never returns) &
+    Absent &
+    Fails at low $\nu$ (15.2~kHz): misses valley adiabatic inversion \& stimulated emission \\
+    \textbf{\texttt{PureCN}} (direct single-passage / CN Bloch) &
+    Exact CN integration inside crossing window &
+    No multi-period wrap-around (or finite horizon) &
+    Absent &
+    Matches low-power bounds; misses periodic multi-cycle saturation at high $\nu$ \\
+    \textbf{\texttt{DblHyp}} (Double-Hyperbolic) &
+    Exact valley integration ($R_{\text{val}}^{\text{STM}}$) &
+    Hard reset: $R_{\text{out}} \to \infty$ ($\eta_{\text{out}} = 0 \implies w_1 = +1$) &
+    Implicitly assumes infinitely fast outer reset &
+    Captures 15.2~kHz valley inversion cleanly, but over-resets at high $\nu$ where $R_{\text{out}} \lesssim 1$ \\
+    \textbf{\texttt{PerOut(0 MHz)}} (Periodic, pure STM) &
+    Exact periodic valley ($R_{\text{val}} = R_{\text{val}}^{\text{STM}}$) &
+    Pure 1-phonon STM: $R_{\text{out}} = R_{\text{out}}^{\text{STM}} \propto \sin^2 u_\tau\,\tfrac{V_{\text{bias}} r_{\text{dc}}}{\nu}$ &
+    Absent &
+    Stalls at 432.9~kHz--1~MHz ($R_{\text{out}}^{\text{STM}} \sim 0.02\text{--}0.06 \ll 1$), trapping $\tau$-TLSs at $w_1 \approx w_2 \approx 0$ and causing \texttt{6427 3V} shelves \& $\text{3V} > \text{5V}$ inversions \\
+    \textbf{\texttt{PerOut}}($\Gamma_{\text{env}}$) (current constant outer rate) &
+    Exact periodic valley ($R_{\text{val}} = R_{\text{val}}^{\text{STM}}$, \texttt{env\_outer\_only = True}) &
+    $R_{\text{out}} = R_{\text{out}}^{\text{STM}} + \Gamma_{\text{env}}\,t_{\text{out}} \propto \nu^{-1}$ &
+    Phenomenological constant proxy for $R_{\text{out}}^{\text{swept}}$ &
+    Fixes 432.9~kHz--1~MHz shelves \& 3V/5V inversions at 0.15--0.30~MHz without breaking 2.8--35~kHz bounds, but lacks the true $\nu, V_{\text{bias}}, r_{\text{dc}}, \sin u_\tau$ scaling \\
+    \textbf{\texttt{PerOut} (Swept-Bath)} (3D / quasi-2D target) &
+    Exact periodic valley ($R_{\text{val}} = R_{\text{val}}^{\text{STM}}$; cross-relaxation $\sim 40\times$ suppressed in valley) &
+    $R_{\text{out}} = R_{\text{out}}^{\text{STM}} + R_{\text{out}}^{\text{swept}}(u_\tau, y_\tau,\allowbreak r_{\text{dc}}, V_{\text{bias}}, \nu)$ &
+    Enters \textbf{solely} through the outer reset factor $\eta_{\text{out}} = e^{-(R_{\text{out}}^{\text{STM}} + R_{\text{out}}^{\text{swept}})}$ &
+    Preserves exact periodic continuity while capturing the slower $\nu^{-1/2}$ (3D) or $\nu^{-1/3}$ (2D) decay and dynamic soft-gap modulation $f_{\text{gap}}(\nu)$ \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{description}
+    \item[Crucial implementation insight:] Cross-relaxation does \textbf{not} alter the Crank--Nicolson crossing dynamics at $E_\tau \approx E_0$ (where $\Gamma_{\tau\to S}^\text{swept} \sim 0.2~\text{MHz} \ll \Omega_R, \sqrt{v}$ and the valley gap suppresses it further). In Mode~4 of \texttt{bloch\_solver.py}, it enters cleanly in \textbf{one place}---adding $R_\text{out}^\text{swept}$ to $R_\text{out}^\text{STM}$ inside the analytic outer-excursion relaxation exponent that closes the periodic boundary condition $w_1 = 1 - \eta_\text{out}(1-w_2')$.
+\end{description}
+
+\subsection{Decoupled Parameterization \& Testable Scaling Laws}
+To keep \texttt{tau\_compute.py} completely decoupled from unconverged \texttt{S\_fit} dipoles while capturing the swept-bath physics, we parameterize $R_\text{out}^\text{swept}$ by \textbf{one dipole-agnostic dimensionless constant $\boldsymbol{\alpha_\text{cross}}$} using only converged \texttt{Joint tau\_fit} inputs $(p_\tau,E_0)$ and the measured low-power dynamic gap ratio $f_\text{gap}(\nu) \equiv \tan\delta_{S,0}(\nu)/\tan\delta_{S,0}^\text{max}$:
+\begin{equation}
+    R_\text{out}^\text{swept,3D} = \alpha_\text{cross}f_\text{gap}(\nu) \frac{\Delta_{0,\tau}}{\hbar\sqrt{y_\tau v_{\tau,0}}} \mathcal{L}_0(x_\text{res},x_\text{max}) \approx \alpha_\text{cross} f_\text{gap}(\nu) \sin{u_\tau} \frac{E_0}{\hbar \sqrt{y_\tau v_{\tau,0}}} \ln(\frac{\Delta_\text{max} + E_\text{max}}{\Delta_\text{res} + E_0}).
+\end{equation}
+
+\paragraph{Immediate falsifiable benchmark across 35~kHz--1~MHz (\texttt{Al-Sapp} 6427 \& 6789, 3V \& 5V):}
+\begin{description}
+    \item[Constant \texttt{PerOut} $\boldsymbol{\Gamma_\text{env}}$:] $R_\text{out} \propto \nu^{-1}$ (independent of $V_\text{bias}, r_\text{dc}, \sin{u_\tau}$).
+    \item[3D Swept-Bath + Dynamic Gap:] $R_\text{out} \propto \sin{u_\tau} \cdot \nu^{-1/2} f_\text{gap}(\nu)/\sqrt{V_\text{bias} r_\text{dc}}$ (crosschecked \textit{a posteriori} against $\alpha_\text{cross}^\text{elastic} = 2 (\frac{\pi}{2}K)C_0 \approx 16.88\,C_0$).
+    \item[Quasi-2D Swept-Bath + Dynamic Gap:] $R_\text{out} \propto \nu^{-1/3} f_\text{gap}(\nu)$ (concentrated at the high-field HFSS CPW edge, where $R_*$ shrinks toward $d \approx 3~\text{nm}$).
+\end{description}
+
+\Needspace{12\baselineskip}
+\part{Impact on Macroscopic Observables}
+A natural question is how an \textbf{off-resonant, high-energy} ($E_\tau \sim 1\text{--}15~\text{K}$) cross-relaxation mechanism can strongly affect microwave measurements when resonant absorption occurs strictly at $E_\tau \approx E_0 = \hbar\omega_0$. The answer lies in \textbf{periodic steady-state memory:} solving the four-stage periodic loop from Section~\ref{sec:solver_comparison} (with $q \equiv 1 - 2p$) yields the exact steady-state population differences arriving at the descending ($w_1$) and ascending ($w_2$) crossings:
+\begin{equation}
+    w_1 = \frac{(1 - \eta_\text{out}) + q\eta_\text{out}(1 - \eta_\text{val})}{1 - q^2 \eta_\text{val} \eta_\text{out}}, \quad w_2 = \frac{(1 - \eta_\text{val}) + q\eta_\text{val} (1 - \eta_\text{out})}{1 - q^2 \eta_\text{val} \eta_\text{out}}.
+\end{equation}
+
+From these two incoming populations follow both the dielectric loss tangent and the cavity frequency shift.
+
+\section{Dielectric Loss Tangent ($\tan\delta_\tau$): Controlling the Arrival Population}
+Microwave photons are indeed absorbed \textbf{only} while $E_\tau(t) \approx E_0$ (within the crossing width $\max(\hbar\Omega_R,\hbar\sqrt{v},\hbar\Gamma_2)$). However, the net energy absorbed per half-period by one resonant $\tau$-TLS is proportional to its \textbf{incoming population difference} at each crossing:
+\begin{equation}
+    \Delta E_\text{half} = E_0 p(w_1 + w_2) = E_0 p \frac{(1 - \eta_\text{out})(1 + q \eta_\text{val}) + (1 - \eta_\text{val}) ( 1 + q\eta_\text{out})}{1 - q^2 \eta_\text{val}\eta_\text{out}},
+\end{equation}
+so the macroscopic $\tau$-TLS loss tangent $\tan\delta_\tau \propto \nu\expval{\Delta E_\text{half}} / E_\text{rf}^2$ depends on $R_\text{out}$ directly through $w_1 + w_2$. Two limiting regimes expose the physics:
+\begin{enumerate}
+    \item \textbf{The saturation bottleneck ($\boldsymbol{R_\text{val},R_\text{out} \ll 4p(1-p)}$):} Expanding $\Delta E_\text{half}$ to first order in $(R_\text{val},R_\text{out})$ yields an exact energy-conservation identity \textbf{completely independent of $\boldsymbol{p}$}:
+    \begin{equation}
+        \Delta E_\text{half} \to \frac{1}{2} E_0 \pqty{R_\text{val} + R_\text{out}}.
+    \end{equation}
+    In steady state, a TLS cannot absorb more photons per half-period at resonance than it can dump into the bath off-resonance. Under pure STM at \texttt{432.9 kHz} ($R_\text{val} \approx 0.002$, $R_\text{out}^\text{STM} \sim 0.005\text{--}0.03$), $w_1$ and $w_2$ collapse to $\sim 0.01\text{--}0.04$ (trapped near 50/50 saturation), suppressing $\tan\delta_\tau$ by an order of magnitude. Turning on swept-bath cross-relaxation ($R_\text{out}^\text{swept} \sim 0.25\text{--}0.5$) relieves this bottleneck---boosting $(w_1 + w_2)/2$ by $10\text{--}30\times$ for stalled bulk/small-$\sin{u_\tau}$ TLSs---so \texttt{tau\_compute.py} no longer under-subtracts $\tan\delta_\tau$ and stops dumping missing $\tau$-TLS loss into the inferred $S$-TLS residual $y_S$.
+    \item \textbf{Negligible valley decay ($\boldsymbol{\eta_\text{val} \approx 1, R_\text{val} \ll 1}$):} Here the sum simplifies cleanly to:
+    \begin{equation}
+        w_1 + w_2 = \frac{2(1-p)(1-\eta_\text{out})}{1 - (1-2p)^2 \eta_\text{out}}.
+    \end{equation}
+    \begin{itemize}
+        \item At high $\nu$ and moderate drive ($p\sim 0.3$), $w_1 + w_2$ rises monotonically with $R_\text{out}$, approaching the \texttt{DblHyp} limit $2(1-p)$ once $R_\text{out} \gtrsim 1$.
+        \item At low $\nu$ and adiabatic inversion ($p\to 1$, e.g., \texttt{15.2 kHz}), the factor $(1-p)$ guarantees stimulated emission cancels absorption ($w_1 \approx +1, w_2 \approx -1 \Rightarrow w_1+w_2 \approx 0$) regardless of how large $R_\text{out}$ is---while the low-energy valley suppression keeps $R_\text{val}$ untouched.
+    \end{itemize}
+\end{enumerate}
+
+\section{Resonator Frequency Shift ($\delta f/f_0$): Two Reinforcing Mechanisms}
+Applying this framework to the resonator frequency shift $\delta f / f_0 = \delta\omega_0 / \omega_0$ reveals that \textbf{cross-relaxation affects the frequency shift even more dramatically than the loss}, because unlike $\tan\delta$ (which samples $w(t)$ only at $E_\tau = E_0$), the dispersive shift integrates $w(t)$ across the \textbf{entire trajectory}.
+
+\subsection{Why the Relaxational (Debye) Shift is Negligible}
+The longitudinal relaxational shift $(\delta f/f_0)_\text{rel} \propto -\frac{1}{1 + (\omega_0 T_1)^2} \sech[2](E/(2k_B T))$ vanishes here on two independent counts: at $T = 10~\text{mK}$, $\sech[2](E/(2k_B T))$ is exponentially zero for $E \ge E_0$, and even inside the valley ($E\sim k_B T$), $\omega_0/\Gamma_\text{env} \sim 40~\text{GHz}/0.2~\text{MHz} \sim 2\times 10^5 \gg 1$, suppressing $(\omega_0 T_1)^{-2}$ by $\sim 10^{-11}$.
+
+\subsection{Resonant \& Off-Resonant Dispersive Shift ($\delta f_\tau/f_0$)}
+In second-order Jaynes--Cummings perturbation theory (or the real part of the Bloch susceptibility), a single $\tau$-TLS with angular-frequency coupling $g_\text{JC}(t) = g_0 (\Delta_{0,\tau}/E_\tau(t))$ and instantaneous population difference $w(t)$ shifts the resonator frequency by:
+\begin{equation}
+    \delta\omega_0(t) = -\hbar g_\text{JC}(t)^2 \pv{\pqty{\frac{2E_\tau(t)}{E_\tau(t)^2 - E_0^2}}} w(t) \approx -\hbar g_\text{JC}(t)^2 \frac{E_\tau(t) - E_0}{(E_\tau(t) - E_0)^2 + (\hbar\Gamma_2)^2} w(t) \quad (\text{near } E_0).
+\end{equation}
+Subtracting the zero-power equilibrium baseline ($w_\text{eq} = +1$) isolates the \textbf{power-dependent non-equilibrium frequency shift}, proportional to the excitation deviation $1 - w(t) = 2P_e(t) \ge 0$:
+\begin{equation}
+    \delta\omega_0^\text{neq}(t) \equiv \delta\omega_0(P,t) - \delta\omega_0(0,t) = +\hbar g_\text{JC}(t)^2 \pv{\pqty{\frac{2E_\tau(t)}{E_\tau(t)^2 - E_0^2}}} \pqty{1 - w(t)}.
+\end{equation}
+
+Inspecting the sign of the kernel $(E_\tau^2 - E_0^2)^{-1}$ exposes a \textbf{valley-vs.-outer competition} controlled directly by $R_\text{out}^\text{swept}$:
+\begin{itemize}
+    \item \textbf{Inside the valley ($E_\tau < E_0$):} The kernel is \textbf{negative}, so any excited $\tau$-TLS ($1-w > 0$) produces a \textbf{power-dependent REDSHIFT ($\delta f < 0$)}---the mechanism studied in Ref.~\cite{burin2024}.
+    \item \textbf{In the outer excursion ($E_\tau > E_0$):} The kernel is \textbf{positive}, so any unrelaxed excitation carried past $+t_\text{res}$ into $E_\tau > E_0$ produces a \textbf{power-dependent BLUESHIFT ($\delta f > 0$)} that \textbf{partially cancels} the valley redshift.
+    \item \textbf{Near-resonant crossing asymmetry:} Summing the antisymmetric principal-value windows around the descending ($-t_\text{res}$) and ascending ($+t_\text{res}$) crossings leaves a net dispersive shift proportional to the population asymmetry between the two crossings:
+    \begin{equation}
+        \delta f_\text{desc} + \delta f_\text{asc} \propto 2p(w_2 - w_1) = -\frac{4p^2(\eta_\text{val} - \eta_\text{out})}{1 - q^2\eta_\text{val}\eta_\text{out}}.
+    \end{equation}
+    Whenever $\eta_\text{out} < \eta_\text{val}$ (outer reset faster than valley decay), $w_2 < w_1$, guaranteeing a \textbf{net cavity redshift.}
+\end{itemize}
+
+Consequently, outer-excursion cross-relaxation $R_\text{out}^\text{swept}$ amplifies the power-induced cavity redshift through \textbf{two reinforcing mechanisms:}
+\begin{enumerate}
+    \item \textbf{Truncating the outer-excursion blueshift tail:} Unlike $\tan\delta_\tau$, the dispersive $\flatfrac{1}{(E_\tau - E_0)}$ kernel remains active throughout the outer excursion. Under stalled pure STM ($R_\text{out} \ll 1$), $1 - w(t) \approx 1$ persists all the way to $E_\text{max}$, generating a large outer blueshift that cancels $\sim 75\%$ of the valley redshift. Turning on $R_\text{out}^\text{swept} \sim \order{1}$ damps $1 - w(t) \to 0$ mid-excursion, extinguishing the counteracting blueshift.
+    \item \textbf{Enabling true valley inversion at strong drive ($2p > 1$):} When $R_\text{out} \ll 1$ (stalled), the TLS saturates at $w_1 \approx w_2 \approx 0$, capping the valley deviation at $1 - w_1' \approx 1$ and leaving $w_2 - w_1 \approx 0$. When $R_\text{out}^\text{swept} \sim 0.5\text{--}2$ resets $w_1\to +1$, an adiabatic descending crossing ($p=0.95$) drives the TLS into \textbf{deep population inversion} ($w_1' = (1-2p)w_1 \approx -0.9 \Rightarrow 1 - w_1' \approx 1.9$, nearly doubling the valley redshift) while simultaneously flipping it back toward ground on the ascending crossing. In numerical evaluation ($p=0.95$, $R_\text{val}=0.05$, $x_\text{max}=10$), increasing $R_\text{out}$ from $0.05$ to $2.0$ amplifies the time-averaged net redshift by $7.2\times$ (whereas even at moderate drive $p=0.3$, it suppresses the outer blueshift by $> 2\times$ and deepens the net redshift by $\sim 20\text{--}30\%$).
+\end{enumerate}
+
+\section{Practical Implications for the \texttt{Shift} Analysis Pipeline}
+\begin{enumerate}
+    \item \textbf{Non-resonant $\tau$-TLSs ($\Delta_{0,\tau} > E_0$, never crossing resonance):} Because $p=0$ throughout the cycle, they stay in $w(t) = +1$ at 10~mK and are completely unaffected by $R_\text{out}^\text{swept}$; they contribute only a static, power-independent bare shift.
+    \item \textbf{Separating the $S$-TLS shift from the $\tau$-TLS shift:} At \textbf{low power} ($P\to 0$), bias-sweeping dynamically un-gaps $\rho_S(E,\nu)$ and produces a frequency-dependent \textbf{equilibrium} dispersive shift $\delta f_S(\nu)$ (with $w_S = +1$) independent of $\tau\to S$ cross-relaxation---the dispersive Kramers--Kronig partner of $\tan\delta_{S,0}(\nu)$. At \textbf{higher power}, the power-dependent cavity shift $\delta f_\tau(P,\nu) - \delta f_\tau(0,\nu)$ is governed by the exact same periodic steady-state solver (\texttt{bloch\_solver.py} Mode~4) and outer-excursion reset $R_\text{out} = R_\text{out}^\text{STM} + R_\text{out}^\text{swept}$, providing an \textbf{independent second observable} (\texttt{Shift} alongside \texttt{Loss}) to discriminate between constant $\Gamma_\text{env}$ ($\nu^{-1}$), 3D swept-bath ($\nu^{-1/2}$), and quasi-2D swept-bath ($\nu^{-1/3}$) scaling.
+\end{enumerate}
+
+\printbibliography
+
+\clearpage
+\appendix
+\section{Notation and Symbol Glossary}
+\begin{table}[!htbp]
+    \centering
+    \footnotesize
+    \caption{Notation and symbol glossary for the swept-bath $\tau \to S$ cross-relaxation derivation.}
+    \label{tab:glossary}
+    \setlength{\tabcolsep}{6pt}
+    \setlength{\aboverulesep}{0pt}
+    \setlength{\belowrulesep}{0pt}
+    \setlength{\extrarowheight}{1pt}
+    \renewcommand{\arraystretch}{1.06}
+    \rowcolors{2}{gray!8}{white}
+    \begin{tabular}{l >{\raggedright\arraybackslash}p{6.8cm} >{\raggedright\arraybackslash}p{4.3cm}}
+    \toprule
+    \rowcolor{gray!16}
+    \textbf{Symbol} & \textbf{Definition} & \textbf{Units / Scale} \\
+    \midrule
+    $E_0 = \hbar\omega_0$ & Resonator photon energy ($f_0 = 6.427, 6.789~\text{GHz}$) & Energy ($\approx 0.31\text{--}0.33\,k_B\text{K}$) \\
+    $\Delta_i(t), \Delta_{0,i}$ & Asymmetry energy and tunneling splitting of TLS $i \in \{\tau, S\}$ & Energy \\
+    $E_i(t) = \sqrt{\Delta_i(t)^2 + \Delta_{0,i}^2}$ & Instantaneous energy splitting of TLS $i$ & Energy \\
+    $u_\tau, u_S \in (0, \pi/2)$ & Tunneling angles: $\sin u_\tau = \Delta_{0,\tau}/E_0$ (at resonance); $\sin u_S = \Delta_{0,S}/E$ (at energy $E$) & Dimensionless (rad) \\
+    $p_\tau, p_S$ & Electric dipole moments of $\tau$-TLS and $S$-TLS & Debye ($1~\text{D} = 3.336\times 10^{-30}~\text{C}\cdot\text{m}$) \\
+    $\lambda \equiv p_S / p_\tau$ & Electric dipole ratio ($\lambda = 0$: stationary $S$-bath; $\lambda \gg 1$: fast-swept $S$-bath) & Dimensionless \\
+    $\xi$ & Dimensionless microwave Landau--Zener parameter ($p = 1 - e^{-\xi}$) & Dimensionless \\
+    $\dot{E}_b = 2\nu V_{\text{bias}} E_{\text{mean}}$ & Macroscopic bias field sweep rate (peak-to-peak $V_{\text{bias}}$ convention) & $\text{V/(m}\cdot\text{s)}$ \\
+    $r_{\text{dc}} = |E_{\text{DC}}(\mathbf{r})|/E_{\text{mean}}$ & Local CPW spatial field enhancement factor from HFSS & Dimensionless ($\expval{r}_W \approx 6.3\text{--}7.6$) \\
+    $v_{\tau,0} \equiv \tfrac{2 p_\tau \dot{E}_b r_{\text{dc}}}{\hbar}$ & Maximum $\tau$-TLS asymmetry sweep rate & $\text{rad/s}^2$ (or $(\text{rad/ns})^2$) \\
+    $y_\tau = |\cos\theta_\tau| \in [0, 1]$ & Magnitude of $\tau$-TLS dipole alignment with local bias field & Dimensionless \\
+    $a(t) \equiv y_\tau\,|\Delta_\tau(t)| / E_\tau(t)$ & Instantaneous dimensionless $\tau$-TLS energy sweep projection & Dimensionless ($\in [0, 1]$) \\
+    $z_S \equiv s_S\cos\theta_S \in [-1, 1]$ & Signed $S$-TLS sweep projection (combining dipole angle and $\pm\Delta_S$ branch) & Dimensionless, uniform on $[-1, 1]$ \\
+    $v_{\text{rel}}(u_S, z_S)$ & Instantaneous relative angular frequency sweep rate $|\dot{E}_\tau - \dot{E}_S|/\hbar$ & $\text{rad/s}^2$ \\
+    $\gamma_\tau, \gamma_S$ & Elastic deformation potentials (TLS--phonon couplings) & Energy ($\sim 0.1\text{--}1~\text{eV}$ for $\tau$; $\sim 10\text{--}30~\text{eV}$ for $S$) \\
+    $g \equiv \gamma_\tau / \gamma_S = \sqrt{\Gamma_1^\tau / \Gamma_1^S}$ & Elastic coupling hierarchy ratio & Dimensionless ($\approx 0.007\text{--}0.012$) \\
+    $u_{\tau S}, u_{SS}$ & Phonon-mediated strain dipole--dipole coupling constants ($\propto \gamma_\tau\gamma_S / (\rho v^2)$, $\gamma_S^2/(\rho v^2)$) & $\text{Energy}\cdot\text{Volume}$ \\
+    $\eta$ & Dimensionless angular orientation factor of the $1/R^3$ elastic tensor ($\expval{|\eta|} \approx 1/\sqrt{3}$) & Dimensionless \\
+    $\rho_\tau, \rho_S(E)$ & Total DOS (summing both $\pm\Delta$ signs) of $\tau$-TLSs (flat) and $S$-TLSs (gapped) & $1/(\text{Energy}\cdot\text{Volume})$ \\
+    $E_{\max}, E_{\text{hi}}$ & Soft-gap edge ($\sim 10\,k_B\text{K}$) and ungapped plateau reference energy ($E_{\text{hi}} \gtrsim E_{\max}$) & Energy ($\sim 10\,k_B\text{K}$) \\
+    $\mu_{\text{eq}}, \mu_{\text{neq}}(\nu)$ & Equilibrium ($\approx 1.6\text{--}1.7$) and dynamically un-gapped ($\approx 0.13\text{--}0.16$ at 432.9~kHz) gap exponents & Dimensionless \\
+    $C_0 = \rho_\tau u_{\tau\tau} = g\,\rho_\tau u_{\tau S}$ & Universal tunneling strength of the STM / Two-TLS model & Dimensionless ($\sim 2\text{--}4\times 10^{-4}$ in \texttt{Al-Sapp}) \\
+    $\chi_{SS} \equiv \rho_S(E_{\text{hi}})\,u_{SS}$ & Dimensionless high-energy $S$--$S$ elastic interaction strength & Dimensionless ($\sim O(0.03)$) \\
+    $V_{\text{off}}(R)$ & Off-diagonal flip-flop matrix element $\mel{g_\tau, e_S}{H_{\text{int}}}{e_\tau, g_S}$ & Energy \\
+    $\alpha(R) = 2\pi (V_{\text{off}}(R)/\hbar)^2 / v_{\text{rel}}$ & Single-crossing transition exponent (Akulin--Schleich / Landau--Zener) & Dimensionless \\
+    $R_* = A^{1/6}, d$ & Critical transfer radius ($\alpha(R_*) = 1$) and native oxide film thickness ($\sim 3~\text{nm}$) & Length (nm) \\
+    $K, \mathcal{I}(a, \lambda)$ & Exact geometric prefactor and dimensionless kinematic $(u_S, z_S)$ integral & Dimensionless \\
+    $\mathcal{L}_0, \mathcal{L}_\infty$ & Dimensionless outer-excursion integrals in the $\lambda = 0$ and $\lambda \gg 1$ limits & Dimensionless \\
+    $R_{\text{out}}$ & Integrated dimensionless outer-excursion relaxation exponent $\int_{\text{out}} \Gamma\,dt$ & Dimensionless \\
+    \bottomrule
+    \end{tabular}
+\end{table}
+
+\end{document}
