@@ -56,7 +56,7 @@ slv_cfg = cfg["solver"]
 N_GRID = int(slv_cfg["n_grid"])
 NN = float(slv_cfg["nn_cutoff"])
 N_QUAD = int(slv_cfg["n_quad"])
-N_GRAZ = int(slv_cfg.get("n_graz", 12))
+N_GRAZ = int(slv_cfg.get("n_graz", 16))
 N_POS = int(slv_cfg.get("n_pos", 16))
 
 GRID_PERIODIC = _parse_bool(
@@ -64,7 +64,7 @@ GRID_PERIODIC = _parse_bool(
     default=False,
 )
 GRID_ALPHA_CROSS = float(
-    os.environ.get("TAU_ALPHA_CROSS", slv_cfg.get("grid_alpha_cross", 0.0))
+    cfg.get("alpha_cross", os.environ.get("TAU_ALPHA_CROSS", slv_cfg.get("tau_alpha_cross", 0.0)))
 )
 if GRID_ALPHA_CROSS > 0.0:
     GRID_GAMMA_ENV_MHZ = float(os.environ.get("TAU_GAMMA_ENV_MHZ", 0.0))
@@ -139,7 +139,7 @@ def build_grid_f_gap(nu_arr, drive_arr, loss_arr):
     else:
         for p_try in [int(cfg["pass_num"])] + ([int(cfg["pass_num"]) - 1] if int(cfg["pass_num"]) > 1 else []):
             try:
-                ts_fit = get_fitted_stage_params("tan_S0_results", volt=volt_str, pass_num=p_try)
+                ts_fit = get_fitted_stage_params("tan_s0_results", volt=volt_str, pass_num=p_try)
                 for k in ("log10_tan_S0_max", "log10_A"):
                     if k in ts_fit:
                         tan_s0_max = 10.0 ** float(ts_fit[k])

@@ -51,7 +51,7 @@ TAU_PERIODIC = _parse_bool(
     default=True,
 )
 TAU_ALPHA_CROSS = float(
-    os.environ.get("TAU_ALPHA_CROSS", slv_cfg.get("tau_alpha_cross", 0.0))
+    cfg.get("alpha_cross", os.environ.get("TAU_ALPHA_CROSS", slv_cfg.get("tau_alpha_cross", 0.0)))
 )
 if TAU_ALPHA_CROSS > 0.0:
     # Prevent accidental double-counting of constant Gamma_env on top of microscopic alpha_cross
@@ -122,7 +122,7 @@ def resolve_tan_s0_max(volt_str):
     pass_candidates = [cur_pass] + ([cur_pass - 1] if cur_pass > 1 else [])
     for p_try in pass_candidates:
         try:
-            ts_fit = get_fitted_stage_params("tan_S0_results", volt=volt_str, pass_num=p_try)
+            ts_fit = get_fitted_stage_params("tan_s0_results", volt=volt_str, pass_num=p_try)
         except Exception:
             continue
         for k in ("log10_tan_S0_max", "log10_A"):

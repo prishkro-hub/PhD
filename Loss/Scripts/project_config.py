@@ -217,6 +217,15 @@ def get_paths(
     tau_cfg["nu_cut"] = nu_cut_val
     tau_cfg["sweep_cut_VHz"] = sweep_cut_val
 
+    # Resolve microscopic 3D swept-bath alpha_cross: env override > resonator spec > [solver] fallback
+    _alpha_env = os.environ.get("TAU_ALPHA_CROSS", "").strip()
+    if _alpha_env:
+        alpha_cross_val = float(_alpha_env)
+    elif "alpha_cross" in res_spec:
+        alpha_cross_val = float(res_spec["alpha_cross"])
+    else:
+        alpha_cross_val = float(TOML_DATA["solver"].get("tau_alpha_cross", 0.0))
+
     return {
         "material": mat,
         "resonator": res,
@@ -230,6 +239,7 @@ def get_paths(
         "spatial_mode": spatial,
         "nu_cut": nu_cut_val,
         "sweep_cut_VHz": sweep_cut_val,
+        "alpha_cross": alpha_cross_val,
 
         # Stage hyperparameter dictionaries
         "solver": TOML_DATA["solver"],
@@ -302,7 +312,7 @@ STAGE_ORDER = {"tan_tau0": 0, "tau": 1, "tan_s0": 2, "s_tls": 3}
 
 
 def _normalize_stage(stage_prefix):
-    key = str(stage_prefix).strip()
+    key = str(stage_prefix).strip().lower()
     if key not in STAGE_ALIASES:
         raise ValueError(f"Unknown stage_prefix: {stage_prefix!r} (valid: {sorted(STAGE_ALIASES)})")
     return STAGE_ALIASES[key]
@@ -528,3 +538,5 @@ if __name__ == "__main__":
     print(f'export OUTPUTS="{outs_path}"')
     print(f'export ROUTE_TAG="{cfg["volt_tag"]}"')
     print(f'export PASS_TAG="{cfg["pass_tag"]}"')
+    print(f'export RES_TAG="{cfg["resonator"]}"')
+    print(f'export RESOLVED_ALPHA_CROSS="{cfg["alpha_cross"]:.6g}"')

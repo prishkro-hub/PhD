@@ -12,7 +12,7 @@
 source ~/.bashrc
 conda activate freq_shift_env
 
-# 2. Fetch & setup Logs/Outputs from config (routes automatically for single or JOINT_VOLTAGES)
+# 2. Fetch & setup Logs/Outputs from config (routes automatically for single, JOINT_VOLTAGES, or HYBRID_VOLTAGES)
 eval "$(python Loss/Scripts/project_config.py Compute)"
 mkdir -p "${LOGS}" "${OUTPUTS}"
 
@@ -30,10 +30,10 @@ export OPENBLAS_CORETYPE=Haswell
 # 5. Define Specific Output Logs
 LOG_FILE="${LOGS}/Tau_Compute.log"
 
-echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (TARGET=${ROUTE_TAG} | ${PASS_TAG}) ---" > "$LOG_FILE"
+echo "--- JOB STARTING AT $(date) ON HOST $HOSTNAME (RES=${RES_TAG} | TARGET=${ROUTE_TAG} | ${PASS_TAG} | TAU_PERIODIC=${TAU_PERIODIC:-config} | ALPHA_CROSS=${RESOLVED_ALPHA_CROSS} | GAMMA_ENV_MHZ=${TAU_GAMMA_ENV_MHZ:-auto} | THREADS=$NUMBA_NUM_THREADS) ---" > "$LOG_FILE"
 echo "Target Logs: ${LOGS} | Target Outputs: ${OUTPUTS}" >> "$LOG_FILE"
 
-# 6. Execute
+# 6. Execute (inherits any qsub -v overrides: ACTIVE_RES, ACTIVE_VOLTAGE, JOINT_VOLTAGES, HYBRID_VOLTAGES, ACTIVE_PASS, TAU_PERIODIC, TAU_ALPHA_CROSS, TAU_GAMMA_ENV_MHZ, TAU_F_GAP_MODE, TAU_TAN_S0_MAX_PPM)
 python -u Loss/Scripts/Compute/tau_compute.py >> "$LOG_FILE" 2>&1
 
 echo "--- JOB FINISHED AT $(date) ---" >> "$LOG_FILE"
